@@ -5,6 +5,7 @@ import { eventoSchema, eventoUpdateSchema } from './evento.schema.js';
 import { sessionData } from '../shared/middleware/sessionData.js';
 import { adminValidator } from '../shared/middleware/adminValidator.js';
 import { adminOrEventoOwnerValidator } from '../shared/middleware/adminOrEventOwnerValidator.js';
+import { adminOrPdiCreatorValidator } from '../shared/middleware/adminOrPdiCreatorValidator.js';
 
 const eventoController = new EventoController();
 
@@ -22,7 +23,13 @@ eventoRouter.post('/addToAgenda', sessionData, eventoController.addEventoToUsuar
 eventoRouter.post('/sacarDeAgenda', sessionData, eventoController.sacarDeAgenda);
 eventoRouter.get('/getAgenda', sessionData, eventoController.getAgenda);
 
-eventoRouter.post('/', sessionData, schemaValidator(eventoSchema), eventoController.add); // El control de permisos se hace en el controlador
+eventoRouter.post(
+  '/',
+  sessionData,
+  schemaValidator(eventoSchema),
+  adminOrPdiCreatorValidator,
+  eventoController.add
+);
 eventoRouter.put(
   '/:id',
   sessionData,

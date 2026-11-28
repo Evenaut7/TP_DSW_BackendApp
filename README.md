@@ -79,7 +79,16 @@ REFRESH_TOKEN_SECRET=tu_secreto_refresh
 CLOUDINARY_CLOUD_NAME=tu_cloud_name
 CLOUDINARY_API_KEY=tu_api_key
 CLOUDINARY_API_SECRET=tu_api_secret
+
+# Envío de correos (SMTP)
+SMTP_HOST=smtp.ejemplo.com
+SMTP_PORT=587
+SMTP_USER=tu_usuario_smtp
+SMTP_PASSWORD=tu_password_smtp
+SMTP_FROM=eventos@ejemplo.com
 ```
+
+Las variables `SMTP_*` habilitan el aviso por correo a los usuarios que tienen en favoritos el punto de interés de un evento nuevo. Si falta alguna, no se envían correos y se registra una única advertencia. El puerto `465` usa TLS implícito; cualquier otro puerto requiere STARTTLS.
 
 ### 4. Ejecutar el servidor de desarrollo
 El ORM está configurado para actualizar los esquemas automáticamente mediante `syncSchema()`.
@@ -109,6 +118,11 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 |---|---|---|
 | `GET` | `/api/puntosDeInteres` | Obtiene la lista de todos los PDI. |
 | `POST` | `/api/puntosDeInteres` | Crea un nuevo Punto de Interés (Protegido por Zod/Auth). |
+
+### Gestión de Eventos
+| Método | Endpoint | Descripción |
+|---|---|---|
+| `POST` | `/api/eventos` | Crea un evento y avisa por correo a quienes tienen el punto de interés en favoritos. Un admin puede crear en cualquier punto; un creador, en puntos públicos o propios (`403` en otro caso, `404` si el punto no existe). |
 
 ### Gestión de Imágenes (`multipart/form-data`)
 | Método | Endpoint | Descripción |

@@ -44,6 +44,14 @@ export const config = {
   storage: {
     backendUrl: process.env.BACKEND_URL || 'http://localhost:3000',
   },
+  // Optional: while any of these is missing, no email is sent.
+  mail: {
+    host: process.env.SMTP_HOST || '',
+    port: Number(process.env.SMTP_PORT) || 0,
+    user: process.env.SMTP_USER || '',
+    password: process.env.SMTP_PASSWORD || '',
+    from: process.env.SMTP_FROM || '',
+  },
 };
 
 export default config;

@@ -1,9 +1,11 @@
 import { Request, Response } from 'express';
-import { UniqueConstraintViolationException } from '@mikro-orm/core';
+import { RequiredEntityData, UniqueConstraintViolationException } from '@mikro-orm/core';
 import { orm } from '../shared/db/orm.js';
 import { EntityManager } from '@mikro-orm/mysql';
 import { Evento } from './evento.entity.js';
 import { Usuario } from '../usuario/usuario.entity.js';
+import { eventoSchema } from './evento.schema.js';
+import { eventoNotifier } from './evento.notifier.js';
 
 const em = orm.em as EntityManager;
 
@@ -29,7 +31,9 @@ export class EventoController {
 
   add = async (req: Request, res: Response) => {
     try {
-      const { titulo, puntoDeInteres, horaDesde, horaHasta } = req.body;
+      // schemaValidator does not strip the body: parsing drops extra fields such as `usuarios`.
+      const datos = eventoSchema.shape.body.parse(req.body);
+      const { titulo, descripcion, puntoDeInteres, horaDesde, horaHasta } = datos;
 
       if (horaDesde >= horaHasta) {
         res.status(400).json({
@@ -46,9 +50,18 @@ export class EventoController {
         return;
       }
 
-      const newEvento = em.create(Evento, req.body);
+      const newEvento = em.create(Evento, datos as unknown as RequiredEntityData<Evento>);
       await em.flush();
       res.status(201).json({ message: 'Evento created successfully', data: newEvento });
+
+      // Not awaited: sending emails must not delay or fail the creation.
+      void eventoNotifier.notifyCreated({
+        titulo,
+        descripcion,
+        horaDesde,
+        horaHasta,
+        puntoDeInteresId: puntoDeInteres,
+      });
     } catch (error: any) {
       if (error instanceof UniqueConstraintViolationException) {
         res
