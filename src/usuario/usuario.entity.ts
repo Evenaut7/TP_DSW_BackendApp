@@ -28,7 +28,8 @@ export class Usuario extends BaseEntity {
   @Property({ nullable: false, unique: true, type: 'string' })
   gmail!: string;
 
-  @Property({ nullable: false, unique: false, type: 'string' })
+  // Hidden: it must never be serialized into a response.
+  @Property({ nullable: false, unique: false, type: 'string', hidden: true })
   password!: string;
 
   @ManyToOne(() => Localidad, { nullable: true })

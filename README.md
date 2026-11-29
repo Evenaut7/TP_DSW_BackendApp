@@ -124,6 +124,15 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 |---|---|---|
 | `POST` | `/api/eventos` | Crea un evento y avisa por correo a quienes tienen el punto de interés en favoritos. Un admin puede crear en cualquier punto; un creador, en puntos públicos o propios (`403` en otro caso, `404` si el punto no existe). |
 
+### Gestión de Reseñas
+| Método | Endpoint | Descripción |
+|---|---|---|
+| `GET` | `/api/valoraciones?puntoDeInteres=:id` | Lista pública de reseñas (el filtro es opcional). Del autor solo se devuelven `id` y `nombre`. |
+| `GET` | `/api/valoraciones/:id` | Detalle de una reseña (`404` si no existe). |
+| `POST` | `/api/valoraciones` | Requiere sesión. Body: `puntoDeInteres`, `cantEstrellas` (1 a 5) y `comentario` (hasta 255 caracteres). El autor y la fecha los define el servidor. Una reseña por usuario y punto (`409`); `404` si el punto no existe. |
+| `PUT` | `/api/valoraciones/:id` | Dueño o admin. Solo cambia `cantEstrellas` y `comentario`. |
+| `DELETE` | `/api/valoraciones/:id` | Dueño o admin. |
+
 ### Gestión de Imágenes (`multipart/form-data`)
 | Método | Endpoint | Descripción |
 |---|---|---|
