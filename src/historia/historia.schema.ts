@@ -9,7 +9,7 @@ export const historiaSchema = z.object({
     descripcion: z
       .string()
       .min(1, { message: 'titulo no puede estar vacío' })
-      .max(1024, { message: 'titulo no puede superar los 1024 caracteres' }),
+      .max(255, { message: 'descripcion no puede superar los 255 caracteres' }),
     fechaDesde: z
       .string()
       .nonempty({ message: 'La fecha desde no puede estar vacia' })
@@ -25,6 +25,9 @@ export const historiaSchema = z.object({
   }),
 });
 
+// A null end date removes it. The controller rejects a change of point of interest.
 export const historiaUpdateSchema = z.object({
-  body: historiaSchema.shape.body.partial(),
+  body: historiaSchema.shape.body
+    .partial()
+    .extend({ fechaHasta: historiaSchema.shape.body.shape.fechaHasta.nullable() }),
 });

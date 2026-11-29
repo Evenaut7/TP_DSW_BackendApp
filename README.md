@@ -133,6 +133,14 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 | `PUT` | `/api/valoraciones/:id` | Dueño o admin. Solo cambia `cantEstrellas` y `comentario`. |
 | `DELETE` | `/api/valoraciones/:id` | Dueño o admin. |
 
+### Gestión de Historias
+| Método | Endpoint | Descripción |
+|---|---|---|
+| `GET` | `/api/historias` y `/api/historias/:id` | Consulta de historias. |
+| `POST` | `/api/historias` | Admin, o creador dueño del punto de interés. `descripcion` de hasta 255 caracteres; `fechaHasta` es opcional. |
+| `PUT` | `/api/historias/:id` | Admin o dueño del punto. Enviar otro `puntoDeInteres` responde `400`; `"fechaHasta": null` quita la fecha de fin. |
+| `DELETE` | `/api/historias/:id` | Admin o dueño del punto. |
+
 ### Gestión de Imágenes (`multipart/form-data`)
 | Método | Endpoint | Descripción |
 |---|---|---|
