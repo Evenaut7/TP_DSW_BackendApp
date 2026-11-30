@@ -172,6 +172,27 @@ describe('Unit Tests: user permissions (/api/usuarios)', () => {
     });
   });
 
+  describe('account id in the address', () => {
+    // Number() reads these as 5, but the account loaded would be 500 or 5 with trailing text.
+    for (const id of ['500e-2', '0x5', '5.0', '05', '5abc']) {
+      it(`does not take '${id}' as the own account`, async () => {
+        const res = await as(request(app).put(`/api/usuarios/${id}`), SELF).send({
+          nombre: 'Intruso',
+        });
+
+        expect(res.status).to.equal(403);
+        expect((orm.em as any).findOneOrFail.called).to.be.false;
+        expect(flush.called).to.be.false;
+      });
+    }
+
+    it('applies the same rule to the detail', async () => {
+      const res = await as(request(app).get('/api/usuarios/500e-2'), SELF);
+
+      expect(res.status).to.equal(403);
+    });
+  });
+
   describe('deletion, list and detail', () => {
     const cases: [string, () => request.Test, object | undefined, number][] = [];
     const add = (name: string, req: () => request.Test, user: object | undefined, status: number) =>
