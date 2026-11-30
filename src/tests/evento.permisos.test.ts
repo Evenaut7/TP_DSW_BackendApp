@@ -147,6 +147,11 @@ describe('Unit Tests: managing an event (PUT and DELETE /api/eventos/:id)', () =
 
     expect(res.status).to.equal(200);
     expect(assign.firstCall.args[1]).to.deep.equal({ creador: OTHER.id });
+    // No user is kept in the identity map, so none is serialized into the response.
+    const lookups = (orm.em as any).findOne.getCalls().filter((c: any) => c.args[0] === Usuario);
+    for (const lookup of lookups) {
+      expect(lookup.args[2]).to.deep.equal({ disableIdentityMap: true });
+    }
   });
 
   it('rejects passing the event to a user who is not a creator', async () => {

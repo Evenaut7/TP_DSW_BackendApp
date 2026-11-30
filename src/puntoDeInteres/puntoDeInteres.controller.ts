@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { orm } from '../shared/db/orm.js';
 import { PuntoDeInteres } from './puntoDeInteres.entity.js';
+import { rolActual } from '../shared/middleware/rolActual.js';
 import { recomendar } from './puntoDeInteres.recomendador.js';
 import { Usuario } from '../usuario/usuario.entity.js';
 import { EntityManager } from '@mikro-orm/mysql';
@@ -13,8 +14,7 @@ const DUENO_INVALIDO = 'El dueño de un punto de interés debe ser un creador';
 
 // Only creators manage points of interest.
 async function esCreador(usuarioId: number) {
-  const usuario = await em.findOne(Usuario, { id: usuarioId });
-  return usuario?.tipo === 'creador';
+  return (await rolActual(usuarioId)) === 'creador';
 }
 
 export class PuntoDeInteresController {

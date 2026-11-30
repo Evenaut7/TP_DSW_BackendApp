@@ -106,6 +106,8 @@ describe('Unit Tests: owner of a point of interest (/api/puntosDeInteres)', () =
 
       expect(res.status).to.equal(200);
       expect(assign.firstCall.args[1]).to.deep.equal({ usuario: OTHER_CREATOR.id });
+      // A user kept in the identity map would be serialized into the response.
+      expect((orm.em as any).findOne.firstCall.args[2]).to.deep.equal({ disableIdentityMap: true });
     });
 
     for (const [who, id] of rejected) {

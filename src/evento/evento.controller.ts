@@ -6,6 +6,7 @@ import { Evento } from './evento.entity.js';
 import { Usuario } from '../usuario/usuario.entity.js';
 import { eventoSchema, eventoUpdateSchema } from './evento.schema.js';
 import { eventoNotifier } from './evento.notifier.js';
+import { rolActual } from '../shared/middleware/rolActual.js';
 
 const em = orm.em as EntityManager;
 
@@ -98,8 +99,7 @@ export class EventoController {
             .json({ message: 'Solo un administrador puede cambiar el creador de un evento' });
           return;
         }
-        const nuevo = await em.findOne(Usuario, { id: creador });
-        if (nuevo?.tipo !== 'creador') {
+        if ((await rolActual(creador)) !== 'creador') {
           res.status(400).json({ message: 'El creador de un evento debe ser un usuario creador' });
           return;
         }
