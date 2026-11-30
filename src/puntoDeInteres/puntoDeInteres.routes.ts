@@ -23,6 +23,9 @@ puntoDeInteresRouter.get(
   puntoDeInteresController.getAllFromUsuarioLogeado
 );
 
+// Recomienda PuntosDeInteres de la localidad del usuario con tags en común con sus favoritos y eventos agendados
+puntoDeInteresRouter.get('/recomendados', sessionData, puntoDeInteresController.getRecomendados);
+
 // Retorna todos los PuntosDeInteres marcados como favoritos por el usuario logeado
 puntoDeInteresRouter.get('/favoritos', sessionData, puntoDeInteresController.getFavoritos);
 

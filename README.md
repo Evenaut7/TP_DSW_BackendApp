@@ -124,6 +124,11 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 |---|---|---|
 | `POST` | `/api/eventos` | Crea un evento y avisa por correo a quienes tienen el punto de interés en favoritos. Un admin puede crear en cualquier punto; un creador, en puntos públicos o propios (`403` en otro caso, `404` si el punto no existe). |
 
+### Recomendaciones
+| Método | Endpoint | Descripción |
+|---|---|---|
+| `GET` | `/api/puntosDeInteres/recomendados` | Requiere sesión. Hasta 6 puntos de la localidad del usuario con algún tag en común con sus favoritos o sus eventos agendados (incluidos los terminados). Cada tag pesa un punto por cada favorito y cada evento agendado que lo tiene; se ordenan por la suma de los pesos compartidos y luego por promedio. Excluye los favoritos y los puntos propios. Si la lista está vacía, `motivo` indica por qué: `SIN_LOCALIDAD`, `SIN_INTERESES` (sin favoritos ni eventos agendados) o `SIN_COINCIDENCIAS`. |
+
 ### Gestión de Reseñas
 | Método | Endpoint | Descripción |
 |---|---|---|

@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { orm } from '../shared/db/orm.js';
 import { PuntoDeInteres } from './puntoDeInteres.entity.js';
+import { recomendar } from './puntoDeInteres.recomendador.js';
 import { Usuario } from '../usuario/usuario.entity.js';
 import { EntityManager } from '@mikro-orm/mysql';
 import { wrap } from '@mikro-orm/core';
@@ -280,6 +281,62 @@ export class PuntoDeInteresController {
         message: 'Puntos de interés favoritos del usuario',
         data: usuario.favoritos.getItems(),
       });
+    } catch (error: any) {
+      res.status(500).json({ message: error.message });
+    }
+  }
+
+  async getRecomendados(req: Request, res: Response) {
+    try {
+      const usuarioId = req.user?.id;
+
+      if (!usuarioId) {
+        res.status(401).json({ message: 'Usuario no autenticado' });
+        return;
+      }
+
+      const usuario = await em.findOneOrFail(
+        Usuario,
+        { id: usuarioId },
+        {
+          populate: [
+            'localidad',
+            'favoritos',
+            'favoritos.tags',
+            'agendaEvento',
+            'agendaEvento.tags',
+          ],
+        }
+      );
+      const localidad = usuario.localidad
+        ? { id: usuario.localidad.id!, nombre: usuario.localidad.nombre }
+        : null;
+      const favoritos = usuario.favoritos.getItems();
+      const agendados = usuario.agendaEvento.getItems();
+
+      // The reason explains an empty list, so the user knows what is missing.
+      const responder = (motivo: string | null, recomendados: ReturnType<typeof recomendar> = []) =>
+        res.status(200).json({
+          message: 'Puntos de interés recomendados',
+          data: { motivo, localidad, recomendados },
+        });
+
+      if (!localidad) {
+        responder('SIN_LOCALIDAD');
+        return;
+      }
+      if (favoritos.length === 0 && agendados.length === 0) {
+        responder('SIN_INTERESES');
+        return;
+      }
+
+      const candidatos = await em.find(
+        PuntoDeInteres,
+        { localidad: localidad.id },
+        { populate: ['tags', 'valoraciones'] }
+      );
+      const recomendados = recomendar(candidatos, favoritos, agendados, usuarioId);
+      responder(recomendados.length ? null : 'SIN_COINCIDENCIAS', recomendados);
     } catch (error: any) {
       res.status(500).json({ message: error.message });
     }
