@@ -62,7 +62,10 @@ describe('Unit Tests: PuntoDeInteresController', () => {
 
     sandbox.stub(orm.em, 'create').returns({ id: 99 } as any);
 
-    req.body = { nombre: 'Nuevo Punto UTN', localidad: 1 };
+    // The owner must be an existing creator.
+    sandbox.stub(orm.em, 'findOne').resolves({ id: 10, tipo: 'creador' } as any);
+
+    req.body = { nombre: 'Nuevo Punto UTN', localidad: 1, usuario: 10 };
 
     await pdiController.add(req, res);
 

@@ -190,14 +190,15 @@ export class UsuarioController {
         res.status(400).json({ message: 'Solo un creador puede ser privado o municipal' });
         return;
       }
+      // Only creators own points of interest, so they need another owner first.
       if (
-        tipo === 'usuario' &&
-        usuario.tipo !== 'usuario' &&
+        tipo !== 'creador' &&
+        tipo !== usuario.tipo &&
         (await em.count(PuntoDeInteres, { usuario: id })) > 0
       ) {
-        res
-          .status(409)
-          .json({ message: 'No se puede pasar a cliente un usuario con puntos de interés' });
+        res.status(409).json({
+          message: 'Antes de cambiar el tipo, asigná sus puntos de interés a otro creador',
+        });
         return;
       }
       const tipoCreador =

@@ -9,6 +9,14 @@ import { Tag } from '../tag/tag.entity.js';
 
 const em = orm.em as EntityManager;
 
+const DUENO_INVALIDO = 'El dueño de un punto de interés debe ser un creador';
+
+// Only creators manage points of interest.
+async function esCreador(usuarioId: number) {
+  const usuario = await em.findOne(Usuario, { id: usuarioId });
+  return usuario?.tipo === 'creador';
+}
+
 export class PuntoDeInteresController {
   async findAll(req: Request, res: Response) {
     try {
@@ -25,6 +33,11 @@ export class PuntoDeInteresController {
 
   async add(req: Request, res: Response) {
     try {
+      if (!(await esCreador(req.body.usuario))) {
+        res.status(400).json({ message: DUENO_INVALIDO });
+        return;
+      }
+
       const newPuntoDeInteres = em.create(PuntoDeInteres, req.body);
       await em.flush();
       res
@@ -85,6 +98,13 @@ export class PuntoDeInteresController {
       );
 
       const { tags, ...rest } = req.body;
+
+      const cambiaDueno =
+        rest.usuario !== undefined && rest.usuario !== puntoDeInteresToUpdate.usuario.id;
+      if (cambiaDueno && !(await esCreador(rest.usuario))) {
+        res.status(400).json({ message: DUENO_INVALIDO });
+        return;
+      }
       em.assign(puntoDeInteresToUpdate, rest);
 
       // Sincronizar ManyToMany manualmente — em.assign no toca colecciones

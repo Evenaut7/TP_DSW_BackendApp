@@ -253,6 +253,21 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
       expectNotSaved();
     });
 
+    it('rejects turning a creator with points into an admin', async () => {
+      points = 1;
+
+      const res = await edit({ tipo: 'admin' });
+
+      expect(res.status).to.equal(409);
+      expectNotSaved();
+    });
+
+    it('lets a creator without points become an admin', async () => {
+      const res = await edit({ tipo: 'admin' });
+
+      expect(res.status).to.equal(200);
+    });
+
     it('rejects a creator type for a user who is not a creator', async () => {
       current.tipo = 'usuario';
 
