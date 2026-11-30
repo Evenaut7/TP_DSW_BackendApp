@@ -16,7 +16,7 @@ describe('Integration Test: Puntos de Interés', () => {
 describe('Integration Test: Gestion de Usuarios', () => {
   const testUser = {
     nombre: 'Test UTN',
-    tipo: 'admin',
+    tipo: 'usuario', // Only an admin may create another admin.
     gmail: 'tester@utn.edu.ar',
     password: 'Password123!',
   };

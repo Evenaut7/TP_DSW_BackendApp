@@ -1,6 +1,7 @@
 import { Response, Request } from 'express';
 import { orm } from '../shared/db/orm.js';
 import { Usuario } from './usuario.entity.js';
+import { usuarioUpdateSchema } from './usuario.schema.js';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
@@ -80,6 +81,12 @@ export class UsuarioController {
     try {
       const { nombre, tipo, gmail, password, cuit } = req.body;
 
+      // Only an admin creates anything other than a regular user or a creator.
+      if (req.user?.tipo !== 'admin' && !['usuario', 'creador'].includes(tipo)) {
+        res.status(403).json({ message: 'Solo un administrador puede crear ese tipo de usuario' });
+        return;
+      }
+
       const errores = await this.validarCamposUnicos({ nombre, gmail, cuit });
       if (errores.length > 0) {
         res.status(409).json({ message: 'Datos duplicados', errors: errores });
@@ -102,7 +109,15 @@ export class UsuarioController {
   update = async (req: Request, res: Response) => {
     try {
       const id = Number.parseInt(req.params.id);
-      const { nombre, gmail, cuit, password } = req.body;
+      // schemaValidator does not strip the body: parsing drops fields such as `favoritos`.
+      const datos = usuarioUpdateSchema.shape.body.parse(req.body);
+      const { nombre, gmail, cuit, password } = datos;
+      const usuario = await em.findOneOrFail(Usuario, id);
+
+      if (datos.tipo !== undefined && datos.tipo !== usuario.tipo && req.user?.tipo !== 'admin') {
+        res.status(403).json({ message: 'Solo un administrador puede cambiar el tipo de usuario' });
+        return;
+      }
 
       const errores = await this.validarCamposUnicos({ nombre, gmail, cuit }, id);
       if (errores.length > 0) {
@@ -111,11 +126,10 @@ export class UsuarioController {
       }
 
       if (password) {
-        req.body.password = bcrypt.hashSync(password, config.jwt.saltRounds);
+        datos.password = bcrypt.hashSync(password, config.jwt.saltRounds);
       }
 
-      const usuario = await em.findOneOrFail(Usuario, id);
-      em.assign(usuario, req.body);
+      em.assign(usuario, datos as unknown as Partial<Usuario>);
       await em.flush();
       res.status(200).json({ message: 'Usuario updated successfully', data: usuario });
     } catch (error: any) {
