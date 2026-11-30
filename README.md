@@ -116,11 +116,16 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 ### Gestión de Usuarios
 | Método | Endpoint | Permiso |
 |---|---|---|
-| `POST` | `/api/usuarios/register` | Público para `usuario` y `creador`. Cualquier otro tipo requiere sesión de admin (`403`). |
+| `POST` | `/api/usuarios/register` | Público para `usuario` y `creador` privado. Un admin crea cualquier tipo, incluso municipal (`403` en otro caso). Requiere `localidad`. |
 | `GET` | `/api/usuarios` | Admin |
 | `GET` | `/api/usuarios/:id` | El propio usuario o un admin |
 | `PUT` | `/api/usuarios/:id` | El propio usuario o un admin. Cambiar `tipo` requiere admin. Los campos desconocidos se ignoran. |
 | `DELETE` | `/api/usuarios/:id` | Admin |
+
+- `tipoCreador` (`privado` o `municipal`) solo existe para `creador`; si falta, es privado. Solo un admin lo cambia.
+- Cada localidad admite un único creador municipal (`409`).
+- La localidad se puede cambiar pero no quitar.
+- Un usuario con puntos de interés no puede pasar a `usuario` (`409`).
 
 ### Gestión de Puntos de Interés
 | Método | Endpoint | Descripción |

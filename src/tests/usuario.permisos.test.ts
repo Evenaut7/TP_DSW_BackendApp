@@ -8,6 +8,7 @@ import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { orm } from '../shared/db/orm.js';
 import { config } from '../shared/config.js';
+import { Localidad } from '../localidad/localidad.entity.js';
 import { usuarioRouter } from '../usuario/usuario.routes.js';
 
 describe('Unit Tests: user permissions (/api/usuarios)', () => {
@@ -20,6 +21,7 @@ describe('Unit Tests: user permissions (/api/usuarios)', () => {
     tipo,
     gmail: 'ana@example.com',
     password: 'secreto123',
+    localidad: 3,
   });
 
   let sandbox: sinon.SinonSandbox;
@@ -41,7 +43,10 @@ describe('Unit Tests: user permissions (/api/usuarios)', () => {
     sandbox = sinon.createSandbox();
     sandbox.stub(console, 'log');
     const em = orm.em as any;
-    sandbox.stub(em, 'findOne').resolves(null); // No duplicated name, mail or CUIT.
+    // The locality exists; there is no duplicated name, mail or CUIT.
+    sandbox
+      .stub(em, 'findOne')
+      .callsFake(async (...args: any[]) => (args[0] === Localidad ? { id: 3 } : null));
     sandbox.stub(em, 'find').resolves([]);
     sandbox.stub(em, 'findOneOrFail').callsFake(async () => ({
       id: SELF.id,
@@ -153,7 +158,7 @@ describe('Unit Tests: user permissions (/api/usuarios)', () => {
       const res = await edit({ tipo: 'creador' }, ADMIN);
 
       expect(res.status).to.equal(200);
-      expect(assign.firstCall.args[1]).to.deep.equal({ tipo: 'creador' });
+      expect(assign.firstCall.args[1]).to.deep.equal({ tipo: 'creador', tipoCreador: 'privado' });
     });
 
     it('applies only the known fields', async () => {

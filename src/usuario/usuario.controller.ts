@@ -1,7 +1,8 @@
 import { Response, Request } from 'express';
 import { orm } from '../shared/db/orm.js';
 import { Usuario } from './usuario.entity.js';
-import { usuarioUpdateSchema } from './usuario.schema.js';
+import { usuarioSchema, usuarioUpdateSchema } from './usuario.schema.js';
+import { Localidad } from '../localidad/localidad.entity.js';
 import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
@@ -34,6 +35,34 @@ export class UsuarioController {
     }
 
     return errores;
+  }
+
+  /**
+   * Why the locality cannot be accepted, or null. `nueva` is a locality being set;
+   * a municipal creator also needs `final` to be free of another municipal one.
+   */
+  private async rechazoDeLocalidad(
+    nueva: number | undefined,
+    tipoCreador: string | null,
+    final: number | undefined,
+    excludeId?: number
+  ): Promise<{ status: number; message: string } | null> {
+    if (nueva !== undefined && !(await em.findOne(Localidad, { id: nueva }))) {
+      return { status: 400, message: 'La localidad no existe' };
+    }
+    if (tipoCreador !== 'municipal') return null;
+    if (final === undefined) {
+      return { status: 400, message: 'Un creador municipal necesita una localidad' };
+    }
+    const existe = await em.findOne(Usuario, {
+      tipo: 'creador',
+      tipoCreador: 'municipal',
+      localidad: final,
+    });
+    if (existe && existe.id !== excludeId) {
+      return { status: 409, message: 'La localidad ya tiene un creador municipal' };
+    }
+    return null;
   }
 
   findAll = async (req: Request, res: Response): Promise<void> => {
@@ -79,11 +108,23 @@ export class UsuarioController {
 
   register = async (req: Request, res: Response) => {
     try {
-      const { nombre, tipo, gmail, password, cuit } = req.body;
+      const { nombre, tipo, gmail, password, cuit, localidad, tipoCreador } =
+        usuarioSchema.shape.body.parse(req.body);
 
-      // Only an admin creates anything other than a regular user or a creator.
-      if (req.user?.tipo !== 'admin' && !['usuario', 'creador'].includes(tipo)) {
+      // Only an admin creates anything other than a regular user or a private creator.
+      const reservado = !['usuario', 'creador'].includes(tipo) || tipoCreador === 'municipal';
+      if (req.user?.tipo !== 'admin' && reservado) {
         res.status(403).json({ message: 'Solo un administrador puede crear ese tipo de usuario' });
+        return;
+      }
+      if (tipo !== 'creador' && tipoCreador) {
+        res.status(400).json({ message: 'Solo un creador puede ser privado o municipal' });
+        return;
+      }
+      const tipoCreadorFinal = tipo === 'creador' ? (tipoCreador ?? 'privado') : null;
+      const rechazo = await this.rechazoDeLocalidad(localidad, tipoCreadorFinal, localidad);
+      if (rechazo) {
+        res.status(rechazo.status).json({ message: rechazo.message });
         return;
       }
 
@@ -94,7 +135,15 @@ export class UsuarioController {
       }
 
       const hashedPassword = bcrypt.hashSync(password, config.jwt.saltRounds);
-      const newUser = em.create(Usuario, { nombre, tipo, gmail, cuit, password: hashedPassword });
+      const newUser = em.create(Usuario, {
+        nombre,
+        tipo,
+        tipoCreador: tipoCreadorFinal,
+        gmail,
+        cuit,
+        localidad,
+        password: hashedPassword,
+      });
       await em.persistAndFlush(newUser);
       res.status(201).json({ message: 'Usuario added successfully', data: newUser });
     } catch (error: any) {
@@ -114,8 +163,40 @@ export class UsuarioController {
       const { nombre, gmail, cuit, password } = datos;
       const usuario = await em.findOneOrFail(Usuario, id);
 
-      if (datos.tipo !== undefined && datos.tipo !== usuario.tipo && req.user?.tipo !== 'admin') {
+      const cambiaRol =
+        (datos.tipo !== undefined && datos.tipo !== usuario.tipo) ||
+        (datos.tipoCreador !== undefined &&
+          datos.tipoCreador !== (usuario.tipoCreador ?? 'privado'));
+      if (cambiaRol && req.user?.tipo !== 'admin') {
         res.status(403).json({ message: 'Solo un administrador puede cambiar el tipo de usuario' });
+        return;
+      }
+
+      const tipo = datos.tipo ?? usuario.tipo;
+      if (tipo !== 'creador' && datos.tipoCreador) {
+        res.status(400).json({ message: 'Solo un creador puede ser privado o municipal' });
+        return;
+      }
+      if (
+        tipo === 'usuario' &&
+        usuario.tipo !== 'usuario' &&
+        (await em.count(PuntoDeInteres, { usuario: id })) > 0
+      ) {
+        res
+          .status(409)
+          .json({ message: 'No se puede pasar a cliente un usuario con puntos de interés' });
+        return;
+      }
+      const tipoCreador =
+        tipo === 'creador' ? (datos.tipoCreador ?? usuario.tipoCreador ?? 'privado') : null;
+      const rechazo = await this.rechazoDeLocalidad(
+        datos.localidad,
+        tipoCreador,
+        datos.localidad ?? usuario.localidad?.id,
+        id
+      );
+      if (rechazo) {
+        res.status(rechazo.status).json({ message: rechazo.message });
         return;
       }
 
@@ -129,7 +210,9 @@ export class UsuarioController {
         datos.password = bcrypt.hashSync(password, config.jwt.saltRounds);
       }
 
-      em.assign(usuario, datos as unknown as Partial<Usuario>);
+      // The creator type is rewritten only when the request touches the role.
+      const rol = datos.tipo !== undefined || datos.tipoCreador !== undefined;
+      em.assign(usuario, { ...datos, ...(rol && { tipoCreador }) } as unknown as Partial<Usuario>);
       await em.flush();
       res.status(200).json({ message: 'Usuario updated successfully', data: usuario });
     } catch (error: any) {

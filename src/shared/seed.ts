@@ -375,6 +375,7 @@ async function main() {
   const muniCaba = new Usuario();
   muniCaba.nombre = 'Gobierno de la Ciudad de Buenos Aires';
   muniCaba.tipo = 'creador';
+  muniCaba.tipoCreador = 'municipal';
   muniCaba.cuit = '30-90000001-7';
   muniCaba.gmail = 'gcba@buenosaires.gob.ar';
   muniCaba.password = hashPassword('123456');
@@ -384,6 +385,7 @@ async function main() {
   const muniQuilmes = new Usuario();
   muniQuilmes.nombre = 'Municipalidad de Quilmes';
   muniQuilmes.tipo = 'creador';
+  muniQuilmes.tipoCreador = 'municipal';
   muniQuilmes.cuit = '30-90000002-5';
   muniQuilmes.gmail = 'municipio@quilmes.gov.ar';
   muniQuilmes.password = hashPassword('123456');
@@ -393,6 +395,7 @@ async function main() {
   const muniCordoba = new Usuario();
   muniCordoba.nombre = 'Municipalidad de Córdoba';
   muniCordoba.tipo = 'creador';
+  muniCordoba.tipoCreador = 'municipal';
   muniCordoba.cuit = '30-90000003-3';
   muniCordoba.gmail = 'municipalidad@cordoba.gov.ar';
   muniCordoba.password = hashPassword('123456');
@@ -402,6 +405,7 @@ async function main() {
   const muniMendoza = new Usuario();
   muniMendoza.nombre = 'Municipalidad de Mendoza';
   muniMendoza.tipo = 'creador';
+  muniMendoza.tipoCreador = 'municipal';
   muniMendoza.cuit = '30-90000004-1';
   muniMendoza.gmail = 'municipalidad@mendoza.gov.ar';
   muniMendoza.password = hashPassword('123456');
@@ -411,6 +415,7 @@ async function main() {
   const muniUshuaia = new Usuario();
   muniUshuaia.nombre = 'Municipalidad de Ushuaia';
   muniUshuaia.tipo = 'creador';
+  muniUshuaia.tipoCreador = 'municipal';
   muniUshuaia.cuit = '30-90000005-0';
   muniUshuaia.gmail = 'municipalidad@ushuaia.tdf.gov.ar';
   muniUshuaia.password = hashPassword('123456');
@@ -438,6 +443,7 @@ async function main() {
   const muniCarlosPaz = new Usuario();
   muniCarlosPaz.nombre = 'Municipalidad de Villa Carlos Paz';
   muniCarlosPaz.tipo = 'creador';
+  muniCarlosPaz.tipoCreador = 'municipal';
   muniCarlosPaz.cuit = '30-10000001-0';
   muniCarlosPaz.gmail = 'muni.carlospaz@gmail.com';
   muniCarlosPaz.password = hashPassword('123456');
@@ -447,6 +453,7 @@ async function main() {
   const muniVillaMaria = new Usuario();
   muniVillaMaria.nombre = 'Municipalidad de Villa María';
   muniVillaMaria.tipo = 'creador';
+  muniVillaMaria.tipoCreador = 'municipal';
   muniVillaMaria.cuit = '30-10000002-0';
   muniVillaMaria.gmail = 'muni.villamaria@gmail.com';
   muniVillaMaria.password = hashPassword('123456');
@@ -456,6 +463,7 @@ async function main() {
   const muniGodoyCruz = new Usuario();
   muniGodoyCruz.nombre = 'Municipalidad de Godoy Cruz';
   muniGodoyCruz.tipo = 'creador';
+  muniGodoyCruz.tipoCreador = 'municipal';
   muniGodoyCruz.cuit = '30-10000003-0';
   muniGodoyCruz.gmail = 'muni.godoycruz@gmail.com';
   muniGodoyCruz.password = hashPassword('123456');
@@ -465,6 +473,7 @@ async function main() {
   const muniSanRafael = new Usuario();
   muniSanRafael.nombre = 'Municipalidad de San Rafael';
   muniSanRafael.tipo = 'creador';
+  muniSanRafael.tipoCreador = 'municipal';
   muniSanRafael.cuit = '30-10000004-0';
   muniSanRafael.gmail = 'muni.sanrafael@gmail.com';
   muniSanRafael.password = hashPassword('123456');
@@ -474,6 +483,7 @@ async function main() {
   const muniRioGrande = new Usuario();
   muniRioGrande.nombre = 'Municipalidad de Río Grande';
   muniRioGrande.tipo = 'creador';
+  muniRioGrande.tipoCreador = 'municipal';
   muniRioGrande.cuit = '30-10000005-0';
   muniRioGrande.gmail = 'muni.riogrande@gmail.com';
   muniRioGrande.password = hashPassword('123456');
@@ -483,6 +493,7 @@ async function main() {
   const muniTolhuin = new Usuario();
   muniTolhuin.nombre = 'Municipalidad de Tolhuin';
   muniTolhuin.tipo = 'creador';
+  muniTolhuin.tipoCreador = 'municipal';
   muniTolhuin.cuit = '30-10000006-0';
   muniTolhuin.gmail = 'muni.tolhuin@gmail.com';
   muniTolhuin.password = hashPassword('123456');

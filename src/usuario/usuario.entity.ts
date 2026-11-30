@@ -22,6 +22,10 @@ export class Usuario extends BaseEntity {
   @Property({ nullable: false, unique: false, type: 'string' })
   tipo!: string;
 
+  // 'privado' or 'municipal', only for creators; a creator without it counts as private.
+  @Property({ nullable: true, type: 'string' })
+  tipoCreador?: string | null;
+
   @Property({ nullable: true, unique: true, type: 'string' })
   cuit?: string;
 

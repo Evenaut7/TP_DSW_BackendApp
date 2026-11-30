@@ -1,0 +1,242 @@
+import 'reflect-metadata';
+import { expect } from 'chai';
+import sinon from 'sinon';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import jwt from 'jsonwebtoken';
+import request from 'supertest';
+import { orm } from '../shared/db/orm.js';
+import { config } from '../shared/config.js';
+import { Localidad } from '../localidad/localidad.entity.js';
+import { usuarioRouter } from '../usuario/usuario.routes.js';
+
+describe('Unit Tests: user types and locality (/api/usuarios)', () => {
+  const ADMIN = { id: 1, tipo: 'admin' };
+  const SELF = { id: 5, tipo: 'creador' };
+  const ROSARIO = 3;
+  const FUNES = 4;
+  const MISSING = 999;
+
+  let sandbox: sinon.SinonSandbox;
+  let app: express.Express;
+  let create: sinon.SinonStub;
+  let assign: sinon.SinonStub;
+  let flush: sinon.SinonStub;
+  /** Municipal creator already in each locality: locality id -> user id. */
+  let municipales: Map<number, number>;
+  let current: { id: number; tipo: string; tipoCreador?: string; localidad?: { id: number } };
+  let points: number;
+
+  before(() => {
+    app = express();
+    app.use(express.json());
+    app.use(cookieParser());
+    app.use('/api/usuarios', usuarioRouter);
+  });
+
+  beforeEach(() => {
+    sandbox = sinon.createSandbox();
+    sandbox.stub(console, 'log');
+    municipales = new Map();
+    current = { id: SELF.id, tipo: 'creador', localidad: { id: ROSARIO } };
+    points = 0;
+
+    const em = orm.em as any;
+    sandbox.stub(em, 'findOne').callsFake(async (...args: any[]) => {
+      const [entity, where] = args;
+      if (entity === Localidad) return where.id === MISSING ? null : { id: where.id };
+      if (where.tipoCreador === 'municipal') {
+        const id = municipales.get(where.localidad);
+        return id ? { id } : null;
+      }
+      return null; // No duplicated name, mail or CUIT.
+    });
+    sandbox.stub(em, 'findOneOrFail').callsFake(async () => current);
+    sandbox.stub(em, 'count').callsFake(async () => points);
+    create = sandbox.stub(em, 'create').returns({ id: 50 });
+    assign = sandbox.stub(em, 'assign');
+    flush = sandbox.stub(em, 'flush').resolves();
+    sandbox.stub(em, 'persistAndFlush').resolves();
+  });
+
+  afterEach(() => {
+    sandbox.restore();
+  });
+
+  const cookie = (user: object) => `access_token=${jwt.sign(user, config.jwt.accessSecret)}`;
+
+  const register = (body: object, user?: object) => {
+    const req = request(app).post('/api/usuarios/register');
+    if (user) req.set('Cookie', cookie(user));
+    return req.send({
+      nombre: 'Ana',
+      tipo: 'creador',
+      gmail: 'ana@example.com',
+      password: 'secreto123',
+      localidad: ROSARIO,
+      ...body,
+    });
+  };
+
+  const edit = (body: object, user: object = ADMIN) =>
+    request(app).put(`/api/usuarios/${SELF.id}`).set('Cookie', cookie(user)).send(body);
+
+  const expectNotCreated = () => expect(create.called).to.be.false;
+  const expectNotSaved = () => {
+    expect(assign.called).to.be.false;
+    expect(flush.called).to.be.false;
+  };
+
+  describe('registration', () => {
+    it('requires a locality', async () => {
+      const res = await register({ localidad: undefined });
+
+      expect(res.status).to.equal(400);
+      expectNotCreated();
+    });
+
+    it('rejects an unknown locality', async () => {
+      const res = await register({ localidad: MISSING });
+
+      expect(res.status).to.equal(400);
+      expectNotCreated();
+    });
+
+    it('stores the locality and makes a new creator private', async () => {
+      const res = await register({});
+
+      expect(res.status).to.equal(201);
+      expect(create.firstCall.args[1]).to.include({ localidad: ROSARIO, tipoCreador: 'privado' });
+    });
+
+    it('gives no creator type to a regular user', async () => {
+      await register({ tipo: 'usuario' });
+
+      expect(create.firstCall.args[1].tipoCreador).to.equal(null);
+    });
+
+    it('rejects a creator type for a regular user', async () => {
+      const res = await register({ tipo: 'usuario', tipoCreador: 'privado' });
+
+      expect(res.status).to.equal(400);
+      expectNotCreated();
+    });
+
+    it('forbids a visitor to register as municipal', async () => {
+      const res = await register({ tipoCreador: 'municipal' });
+
+      expect(res.status).to.equal(403);
+      expectNotCreated();
+    });
+
+    it('lets an admin create a municipal creator', async () => {
+      const res = await register({ tipoCreador: 'municipal' }, ADMIN);
+
+      expect(res.status).to.equal(201);
+      expect(create.firstCall.args[1]).to.include({ tipoCreador: 'municipal' });
+    });
+
+    it('allows only one municipal creator per locality', async () => {
+      municipales.set(ROSARIO, 77);
+
+      const res = await register({ tipoCreador: 'municipal' }, ADMIN);
+
+      expect(res.status).to.equal(409);
+      expectNotCreated();
+    });
+  });
+
+  describe('edition', () => {
+    it('lets an admin make a creator municipal', async () => {
+      const res = await edit({ tipoCreador: 'municipal' });
+
+      expect(res.status).to.equal(200);
+      expect(assign.firstCall.args[1]).to.deep.equal({ tipoCreador: 'municipal' });
+    });
+
+    it('forbids users to make themselves municipal', async () => {
+      const res = await edit({ tipoCreador: 'municipal' }, SELF);
+
+      expect(res.status).to.equal(403);
+      expectNotSaved();
+    });
+
+    it('rejects a second municipal creator in the locality', async () => {
+      municipales.set(ROSARIO, 77);
+
+      const res = await edit({ tipoCreador: 'municipal' });
+
+      expect(res.status).to.equal(409);
+      expectNotSaved();
+    });
+
+    it('accepts saving the municipal creator of the locality again', async () => {
+      current.tipoCreador = 'municipal';
+      municipales.set(ROSARIO, SELF.id);
+
+      const res = await edit({ nombre: 'Municipio' }, SELF);
+
+      expect(res.status).to.equal(200);
+    });
+
+    it('rejects moving a municipal creator to a locality that has one', async () => {
+      current.tipoCreador = 'municipal';
+      municipales.set(FUNES, 77);
+
+      const res = await edit({ localidad: FUNES }, SELF);
+
+      expect(res.status).to.equal(409);
+      expectNotSaved();
+    });
+
+    it('requires a locality for a municipal creator', async () => {
+      current.localidad = undefined;
+
+      const res = await edit({ tipoCreador: 'municipal' });
+
+      expect(res.status).to.equal(400);
+      expectNotSaved();
+    });
+
+    it('rejects an unknown locality', async () => {
+      const res = await edit({ localidad: MISSING }, SELF);
+
+      expect(res.status).to.equal(400);
+      expectNotSaved();
+    });
+
+    it('does not let the locality be removed', async () => {
+      const res = await edit({ localidad: null }, SELF);
+
+      expect(res.status).to.equal(400);
+      expectNotSaved();
+    });
+
+    it('clears the creator type when the user stops being a creator', async () => {
+      current.tipoCreador = 'municipal';
+
+      const res = await edit({ tipo: 'usuario' });
+
+      expect(res.status).to.equal(200);
+      expect(assign.firstCall.args[1]).to.deep.equal({ tipo: 'usuario', tipoCreador: null });
+    });
+
+    it('rejects turning a creator with points into a regular user', async () => {
+      points = 2;
+
+      const res = await edit({ tipo: 'usuario' });
+
+      expect(res.status).to.equal(409);
+      expectNotSaved();
+    });
+
+    it('rejects a creator type for a user who is not a creator', async () => {
+      current.tipo = 'usuario';
+
+      const res = await edit({ tipoCreador: 'municipal' });
+
+      expect(res.status).to.equal(400);
+      expectNotSaved();
+    });
+  });
+});

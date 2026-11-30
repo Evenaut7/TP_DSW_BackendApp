@@ -9,6 +9,9 @@ export const usuarioSchema = z.object({
     tipo: z.enum(['admin', 'usuario', 'creador'], {
       message: "tipo debe ser 'administrador', 'usuario' o 'creador'",
     }),
+    tipoCreador: z
+      .enum(['privado', 'municipal'], { message: "tipoCreador debe ser 'privado' o 'municipal'" })
+      .optional(),
     gmail: z
       .string()
       .min(1, { message: 'gmail no puede estar vacío' })
@@ -23,11 +26,11 @@ export const usuarioSchema = z.object({
       .min(11, { message: 'cuit debe tener 11 caracteres' })
       .max(11, { message: 'cuit debe tener 11 caracteres' })
       .optional(),
+    // Required to register; optional on updates, where it cannot be removed.
     localidad: z
       .number({ message: 'localidad es obligatorio' })
       .int({ message: 'localidad debe ser un número entero' })
-      .positive({ message: 'localidad debe ser un número positivo' })
-      .optional(),
+      .positive({ message: 'localidad debe ser un número positivo' }),
     imagen: z
       .string()
       .min(1, { message: 'imagen no puede estar vacío' })

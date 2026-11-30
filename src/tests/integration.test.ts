@@ -3,6 +3,7 @@ import request from 'supertest';
 import app from '../app.js';
 import { orm } from '../shared/db/orm.js';
 import { Usuario } from '../usuario/usuario.entity.js';
+import { Localidad } from '../localidad/localidad.entity.js';
 
 describe('Integration Test: Puntos de Interés', () => {
   it('debería retornar una lista de puntos de interés con status 200', async () => {
@@ -37,6 +38,9 @@ describe('Integration Test: Gestion de Usuarios', () => {
 
   before(async () => {
     const em = orm.em.fork();
+    // Registration requires an existing locality.
+    const [localidad] = await em.find(Localidad, {}, { limit: 1 });
+    Object.assign(testUser, { localidad: localidad.id });
     const existing = await em.findOne(Usuario, { gmail: testUser.gmail });
     if (existing) {
       await em.removeAndFlush(existing);
