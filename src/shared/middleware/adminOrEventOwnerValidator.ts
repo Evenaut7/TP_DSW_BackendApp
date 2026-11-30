@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { orm } from '../db/orm.js';
 import { Evento } from '../../evento/evento.entity.js';
-import { rolActual } from './rolActual.js';
+import { esMunicipalDe, usuarioActual } from './rolActual.js';
 
 const em = orm.em;
 
@@ -17,21 +17,32 @@ export async function adminOrEventoOwnerValidator(req: Request, res: Response, n
       return;
     }
 
-    const rol = await rolActual(usuario.id!);
+    const solicitante = await usuarioActual(usuario.id!);
+    const rol = solicitante?.tipo;
     const pdi = evento.puntoDeInteres;
-    const esOwner = pdi.usuario.id === usuario.id;
+    const localidadId = pdi.localidad?.id;
     const esAdmin = rol === 'admin';
-    // On a public point, each creator also manages the events they created.
-    const esPropio = rol === 'creador' && !pdi.privado && evento.creador?.id === usuario.id;
+    // A festivity belongs to the municipal office of its locality, whoever holds it today.
+    // Other events: the point's owner, and on a public point also whoever created them.
+    const permitido =
+      evento.tipo === 'festividad'
+        ? esAdmin || esMunicipalDe(solicitante, localidadId)
+        : esAdmin ||
+          pdi.usuario.id === usuario.id ||
+          (rol === 'creador' && !pdi.privado && evento.creador?.id === usuario.id);
 
-    if (esOwner || esAdmin || esPropio) {
+    if (permitido) {
       res.locals.rol = rol;
+      res.locals.localidadId = localidadId;
       next();
       return;
     }
 
     res.status(403).json({
-      message: 'No autorizado: debe ser el creador del evento, el dueño del punto o un admin',
+      message:
+        evento.tipo === 'festividad'
+          ? 'No autorizado: las festividades las gestiona el creador municipal de su localidad'
+          : 'No autorizado: debe ser el creador del evento, el dueño del punto o un admin',
     });
   } catch (error: any) {
     res.status(500).json({ message: error.message });

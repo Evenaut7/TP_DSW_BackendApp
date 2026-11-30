@@ -8,6 +8,7 @@ export interface NewEventNotification {
   horaDesde: string;
   horaHasta: string;
   puntoDeInteresId: number;
+  tipo?: string;
 }
 
 const formatDateTime = (value: string) => {
@@ -54,6 +55,7 @@ export class EventoNotifier {
         `Punto de interés: ${pdi.nombre}`,
         `Comienza: ${formatDateTime(evento.horaDesde)}`,
         `Termina: ${formatDateTime(evento.horaHasta)}`,
+        ...(evento.tipo === 'festividad' ? ['Se repite todos los años.'] : []),
       ].join('\n');
 
       // One message per recipient, so users never see each other's address.

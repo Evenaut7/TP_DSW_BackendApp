@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { orm } from '../db/orm.js';
 import { PuntoDeInteres } from '../../puntoDeInteres/puntoDeInteres.entity.js';
-import { rolActual } from './rolActual.js';
+import { esMunicipalDe, usuarioActual } from './rolActual.js';
 
 const em = orm.em;
 
@@ -27,8 +27,26 @@ export async function adminOrPdiCreatorValidator(req: Request, res: Response, ne
       return;
     }
 
-    const rol = await rolActual(usuario.id!);
+    const solicitante = await usuarioActual(usuario.id!);
+    const rol = solicitante?.tipo;
+    const localidadId = pdi.localidad?.id;
+    res.locals.rol = rol;
+    res.locals.localidadId = localidadId;
     const esAdmin = rol === 'admin';
+
+    // Festivities may use any point of the locality, public or private.
+    if (req.body.tipo === 'festividad') {
+      if (esAdmin || esMunicipalDe(solicitante, localidadId)) {
+        next();
+        return;
+      }
+      res.status(403).json({
+        message:
+          'No autorizado: las festividades las crea el creador municipal de la localidad del punto',
+      });
+      return;
+    }
+
     const esCreadorHabilitado =
       rol === 'creador' && (!pdi.privado || pdi.usuario.id === usuario.id);
 

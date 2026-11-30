@@ -25,7 +25,11 @@ export const eventoSchema = z.object({
     tags: z
       .array(z.number().positive({ message: 'El id del tag debe ser un numero positivo' }))
       .optional(),
-    tipo: z.enum(['noPeriodico'], { message: 'Tipo de evento no disponible' }).optional(),
+    tipo: z
+      .enum(['noPeriodico', 'festividad'], { message: 'Tipo de evento no disponible' })
+      .optional(),
+    // Only for festivities; null removes it.
+    imagen: z.string().min(1).max(255).nullable().optional(),
     // Set by the server on creation; on updates only an admin changes it.
     creador: z.number().int().positive().optional(),
   }),

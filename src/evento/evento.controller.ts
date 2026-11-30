@@ -6,9 +6,21 @@ import { Evento } from './evento.entity.js';
 import { Usuario } from '../usuario/usuario.entity.js';
 import { eventoSchema, eventoUpdateSchema } from './evento.schema.js';
 import { eventoNotifier } from './evento.notifier.js';
-import { rolActual } from '../shared/middleware/rolActual.js';
+import {
+  esMunicipalDe,
+  municipalDe,
+  rolActual,
+  usuarioActual,
+} from '../shared/middleware/rolActual.js';
 
 const em = orm.em as EntityManager;
+
+const DURACION_MAXIMA_FESTIVIDAD = 365 * 24 * 60 * 60 * 1000;
+const SOLO_FESTIVIDADES = 'Solo las festividades llevan imagen';
+const FESTIVIDAD_LARGA = 'Una festividad debe durar menos de un año';
+
+const duraDemasiado = (desde: Date | string, hasta: Date | string) =>
+  new Date(hasta).getTime() - new Date(desde).getTime() >= DURACION_MAXIMA_FESTIVIDAD;
 
 export class EventoController {
   findAll = async (req: Request, res: Response) => {
@@ -43,6 +55,27 @@ export class EventoController {
         return;
       }
 
+      const esFestividad = datos.tipo === 'festividad';
+      if (!esFestividad && datos.imagen) {
+        res.status(400).json({ message: SOLO_FESTIVIDADES });
+        return;
+      }
+      if (esFestividad && duraDemasiado(horaDesde, horaHasta)) {
+        res.status(400).json({ message: FESTIVIDAD_LARGA });
+        return;
+      }
+
+      // A festivity created by an admin is still the one of the locality's municipal creator.
+      let creador = req.user!.id!;
+      if (esFestividad && res.locals.rol === 'admin') {
+        const municipal = await municipalDe(res.locals.localidadId);
+        if (!municipal) {
+          res.status(400).json({ message: 'La localidad del punto no tiene un creador municipal' });
+          return;
+        }
+        creador = municipal.id!;
+      }
+
       const existe = await em.findOne(Evento, { titulo, puntoDeInteres });
       if (existe) {
         res
@@ -53,7 +86,7 @@ export class EventoController {
 
       const newEvento = em.create(Evento, {
         ...datos,
-        creador: req.user!.id,
+        creador,
       } as unknown as RequiredEntityData<Evento>);
       await em.flush();
       res.status(201).json({ message: 'Evento created successfully', data: newEvento });
@@ -65,6 +98,7 @@ export class EventoController {
         horaDesde,
         horaHasta,
         puntoDeInteresId: puntoDeInteres,
+        ...(datos.tipo && { tipo: datos.tipo }),
       });
     } catch (error: any) {
       if (error instanceof UniqueConstraintViolationException) {
@@ -92,6 +126,16 @@ export class EventoController {
         return;
       }
 
+      const esFestividad = eventoActual.tipo === 'festividad';
+      if (tipo !== undefined && tipo !== (eventoActual.tipo ?? 'noPeriodico')) {
+        res.status(400).json({ message: 'No se puede cambiar el tipo de un evento' });
+        return;
+      }
+      if (!esFestividad && datos.imagen) {
+        res.status(400).json({ message: SOLO_FESTIVIDADES });
+        return;
+      }
+
       const cambiaCreador = creador !== undefined && creador !== eventoActual.creador?.id;
       if (cambiaCreador) {
         if (res.locals.rol !== 'admin') {
@@ -100,7 +144,15 @@ export class EventoController {
             .json({ message: 'Solo un administrador puede cambiar el creador de un evento' });
           return;
         }
-        if ((await rolActual(creador)) !== 'creador') {
+        if (esFestividad) {
+          if (!esMunicipalDe(await usuarioActual(creador), res.locals.localidadId)) {
+            res.status(400).json({
+              message:
+                'El creador de una festividad debe ser el municipal de la localidad del punto',
+            });
+            return;
+          }
+        } else if ((await rolActual(creador)) !== 'creador') {
           res.status(400).json({ message: 'El creador de un evento debe ser un usuario creador' });
           return;
         }
@@ -113,6 +165,11 @@ export class EventoController {
         res.status(400).json({
           message: 'El horario de inicio no puede ser superior o igual al horario de finalización',
         });
+        return;
+      }
+
+      if (esFestividad && duraDemasiado(horaDesde, horaHasta)) {
+        res.status(400).json({ message: FESTIVIDAD_LARGA });
         return;
       }
 

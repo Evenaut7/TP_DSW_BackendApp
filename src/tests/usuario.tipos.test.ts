@@ -339,6 +339,8 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
         const where = find.firstCall.args[1];
         expect(where.creador).to.equal(SELF.id);
         expect(where.horaHasta.$gt).to.be.instanceOf(Date);
+        // Festivities belong to the municipal office, so they do not hold anyone back.
+        expect(where.tipo).to.deep.equal({ $ne: 'festividad' });
         expectNotSaved();
       });
     }

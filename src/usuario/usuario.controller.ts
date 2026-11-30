@@ -68,8 +68,10 @@ export class UsuarioController {
 
   /** Titles of the upcoming events the user created, ready for a message; null when none. */
   private async eventosACargo(usuarioId: number): Promise<string | null> {
+    // Festivities belong to the municipal office, which the next municipal creator takes over.
     const proximos = await em.find(Evento, {
       creador: usuarioId,
+      tipo: { $ne: 'festividad' },
       horaHasta: { $gt: new Date() },
     });
     if (proximos.length === 0) return null;

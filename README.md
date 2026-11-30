@@ -141,6 +141,10 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 | `PUT`, `PATCH` | `/api/eventos/:id` | Un admin, el dueño del punto o, en un punto público, el creador del evento (`403` en otro caso). No se puede cambiar el punto (`400`). Solo un admin cambia el `creador`, que debe ser un usuario creador. |
 | `DELETE` | `/api/eventos/:id` | Los mismos permisos que la edición. |
 
+**Festividades** (`tipo: "festividad"`): se repiten cada año en la misma fecha (un 29 de febrero pasa al 28), duran menos de un año y admiten una `imagen` opcional. Las crea, edita y borra el creador municipal de la localidad del punto, sea público o privado, o un admin; si las crea un admin quedan a nombre de ese municipal. El tipo no se puede cambiar. Como pertenecen al cargo municipal, no impiden cambiar o borrar a quien las creó.
+
+Cada evento devuelve `proxima` (`{ desde, hasta }` en curso o siguiente; `null` si ya es historial).
+
 Cada evento guarda su `creador` (los anteriores no lo tienen y quedan a cargo del dueño del punto). El rol se lee de la base, así un cambio de rol rige de inmediato. Quien deja de ser creador no puede tener eventos próximos (`409`).
 
 ### Recomendaciones

@@ -82,6 +82,18 @@ describe('Unit Tests: new event email notification', () => {
     expect(message.text).to.include('Termina: 02/12/2026 a las 01:15');
   });
 
+  it('says that a festivity repeats every year', async () => {
+    await notifier.notifyCreated({ ...evento, tipo: 'festividad' });
+
+    expect(sendMail.firstCall.args[0].text).to.include('Se repite todos los años.');
+  });
+
+  it('says nothing about repetition for a non periodic event', async () => {
+    await notifier.notifyCreated({ ...evento, tipo: 'noPeriodico' });
+
+    expect(sendMail.firstCall.args[0].text).to.not.include('Se repite');
+  });
+
   it('configures the SMTP transport from the mail settings', async () => {
     await notifier.notifyCreated(evento);
 
