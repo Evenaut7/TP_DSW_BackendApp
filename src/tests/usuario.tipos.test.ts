@@ -179,11 +179,34 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
       expect(res.status).to.equal(200);
     });
 
+    it('forbids municipal creators to move themselves to another locality', async () => {
+      current.tipoCreador = 'municipal';
+
+      const res = await edit({ localidad: FUNES }, SELF);
+
+      expect(res.status).to.equal(403);
+      expectNotSaved();
+    });
+
+    it('accepts the current locality sent back by a municipal creator', async () => {
+      current.tipoCreador = 'municipal';
+
+      const res = await edit({ localidad: ROSARIO }, SELF);
+
+      expect(res.status).to.equal(200);
+    });
+
+    it('lets a private creator change locality', async () => {
+      const res = await edit({ localidad: FUNES }, SELF);
+
+      expect(res.status).to.equal(200);
+    });
+
     it('rejects moving a municipal creator to a locality that has one', async () => {
       current.tipoCreador = 'municipal';
       municipales.set(FUNES, 77);
 
-      const res = await edit({ localidad: FUNES }, SELF);
+      const res = await edit({ localidad: FUNES });
 
       expect(res.status).to.equal(409);
       expectNotSaved();

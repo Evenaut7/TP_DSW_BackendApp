@@ -172,6 +172,19 @@ export class UsuarioController {
         return;
       }
 
+      // The locality is part of the municipal designation, which only an admin grants.
+      if (
+        req.user?.tipo !== 'admin' &&
+        usuario.tipoCreador === 'municipal' &&
+        datos.localidad !== undefined &&
+        datos.localidad !== usuario.localidad?.id
+      ) {
+        res.status(403).json({
+          message: 'Solo un administrador puede cambiar la localidad de un creador municipal',
+        });
+        return;
+      }
+
       const tipo = datos.tipo ?? usuario.tipo;
       if (tipo !== 'creador' && datos.tipoCreador) {
         res.status(400).json({ message: 'Solo un creador puede ser privado o municipal' });

@@ -124,7 +124,7 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 
 - `tipoCreador` (`privado` o `municipal`) solo existe para `creador`; si falta, es privado. Solo un admin lo cambia.
 - Cada localidad admite un único creador municipal (`409`).
-- La localidad se puede cambiar pero no quitar.
+- La localidad se puede cambiar pero no quitar. La de un creador municipal solo la cambia un admin (`403`).
 - Un usuario con puntos de interés no puede pasar a `usuario` (`409`).
 
 ### Gestión de Puntos de Interés
