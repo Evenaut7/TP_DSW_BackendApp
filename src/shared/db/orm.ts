@@ -9,7 +9,9 @@ const isProd = process.env.NODE_ENV === 'production';
 export const orm = await MikroORM.init({
   entities: ['dist/**/*.entity.js'],
   entitiesTs: ['src/**/*.entity.ts'],
-  dbName: process.env.DB_NAME || 'traveldb',
+  // Branch feat/user-event-types only: its schema changes go to a copy of the database.
+  // Restore `process.env.DB_NAME || 'traveldb'` before publishing the branch.
+  dbName: process.env.DEV_DB_NAME || 'traveldb_dev',
   type: 'mysql',
   clientUrl: process.env.DATABASE_URL || 'mysql://dsw:dsw@localhost:3306/traveldb',
   highlighter: isProd ? undefined : new SqlHighlighter(),
