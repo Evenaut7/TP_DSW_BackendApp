@@ -39,6 +39,14 @@ export class Evento extends BaseEntity {
   @ManyToOne(() => PuntoDeInteres, { nullable: false, onDelete: 'CASCADE' })
   puntoDeInteres!: Rel<PuntoDeInteres>;
 
+  // Only 'noPeriodico' for now; periodic events and festivities come next.
+  @Property({ nullable: false, type: 'string', default: 'noPeriodico' })
+  tipo?: string = 'noPeriodico';
+
+  // Who created it. Events older than this field have none and belong to the point's owner.
+  @ManyToOne(() => Usuario, { nullable: true, onDelete: 'set null' })
+  creador?: Rel<Usuario> | null;
+
   @ManyToMany(() => Usuario, (usuario) => usuario.agendaEvento, { nullable: true })
   usuarios = new Collection<Usuario>(this);
 }

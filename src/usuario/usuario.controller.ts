@@ -8,6 +8,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { config } from '../shared/config.js';
 import { PuntoDeInteres } from '../puntoDeInteres/puntoDeInteres.entity.js';
+import { Evento } from '../evento/evento.entity.js';
 
 const em = orm.em;
 
@@ -200,6 +201,18 @@ export class UsuarioController {
           message: 'Antes de cambiar el tipo, asigná sus puntos de interés a otro creador',
         });
         return;
+      }
+      // The same applies to what is still ahead of the events they created.
+      if (tipo !== 'creador' && usuario.tipo === 'creador') {
+        const proximos = await em.find(Evento, { creador: id, horaHasta: { $gt: new Date() } });
+        if (proximos.length > 0) {
+          const titulos = proximos.slice(0, 3).map((evento) => evento.titulo);
+          const resto = proximos.length > titulos.length ? ' y otros' : '';
+          res.status(409).json({
+            message: `Antes de cambiar el tipo, borrá sus eventos próximos o asignalos a otro creador: ${titulos.join(', ')}${resto}`,
+          });
+          return;
+        }
       }
       const tipoCreador =
         tipo === 'creador' ? (datos.tipoCreador ?? usuario.tipoCreador ?? 'privado') : null;

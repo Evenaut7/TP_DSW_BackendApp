@@ -12,6 +12,7 @@ import { eventoRouter } from '../evento/evento.routes.js';
 import { eventoNotifier } from '../evento/evento.notifier.js';
 import { Evento } from '../evento/evento.entity.js';
 import { PuntoDeInteres } from '../puntoDeInteres/puntoDeInteres.entity.js';
+import { Usuario } from '../usuario/usuario.entity.js';
 
 describe('Unit Tests: event creation permissions (POST /api/eventos)', () => {
   const ADMIN = { id: 1, tipo: 'admin' };
@@ -48,9 +49,12 @@ describe('Unit Tests: event creation permissions (POST /api/eventos)', () => {
     sandbox = sinon.createSandbox();
     sandbox.stub(console, 'log');
     pdi = { id: PDI_ID, privado: false, usuario: { id: 99 } };
-    findOne = sandbox
-      .stub(orm.em as any, 'findOne')
-      .callsFake(async (entity: unknown) => (entity === PuntoDeInteres ? pdi : null));
+    findOne = sandbox.stub(orm.em as any, 'findOne').callsFake(async (...args: any[]) => {
+      const [entity, where] = args;
+      if (entity === PuntoDeInteres) return pdi;
+      if (entity !== Usuario) return null;
+      return [ADMIN, CREATOR, REGULAR].find((user) => user.id === where.id) ?? null;
+    });
     create = sandbox.stub(orm.em, 'create').returns({ id: 50 } as any);
     flush = sandbox.stub(orm.em, 'flush').resolves();
     notify = sandbox.stub(eventoNotifier, 'notifyCreated').resolves();
@@ -113,6 +117,21 @@ describe('Unit Tests: event creation permissions (POST /api/eventos)', () => {
     expectForbidden(await post(REGULAR));
   });
 
+  it('stores who creates the event, whatever the body says', async () => {
+    const res = await post(CREATOR, { ...validBody, creador: 555 });
+
+    expect(res.status).to.equal(201);
+    expect(create.firstCall.args[1]).to.include({ creador: CREATOR.id });
+  });
+
+  it('rejects a former creator whose session still says creator', async () => {
+    findOne.callsFake(async (...args: any[]) =>
+      args[0] === PuntoDeInteres ? pdi : args[0] === Usuario ? { tipo: 'usuario' } : null
+    );
+
+    expectForbidden(await post(CREATOR));
+  });
+
   it('responds 404 when the point of interest does not exist', async () => {
     pdi = null;
 
@@ -145,7 +164,7 @@ describe('Unit Tests: event creation permissions (POST /api/eventos)', () => {
     const pdiLookup = findOne.getCalls().find((call) => call.args[0] === PuntoDeInteres);
     expect(pdiLookup?.args[1]).to.deep.equal({ id: PDI_ID });
     expect(create.firstCall.args[0]).to.equal(Evento);
-    expect(create.firstCall.args[1]).to.deep.equal(validBody);
+    expect(create.firstCall.args[1]).to.deep.equal({ ...validBody, creador: CREATOR.id });
   });
 
   it('notifies the new event without waiting for the notification to finish', async () => {

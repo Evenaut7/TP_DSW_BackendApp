@@ -4,7 +4,7 @@ import { orm } from '../shared/db/orm.js';
 import { EntityManager } from '@mikro-orm/mysql';
 import { Evento } from './evento.entity.js';
 import { Usuario } from '../usuario/usuario.entity.js';
-import { eventoSchema } from './evento.schema.js';
+import { eventoSchema, eventoUpdateSchema } from './evento.schema.js';
 import { eventoNotifier } from './evento.notifier.js';
 
 const em = orm.em as EntityManager;
@@ -32,7 +32,7 @@ export class EventoController {
   add = async (req: Request, res: Response) => {
     try {
       // schemaValidator does not strip the body: parsing drops extra fields such as `usuarios`.
-      const datos = eventoSchema.shape.body.parse(req.body);
+      const { creador: _ignorado, ...datos } = eventoSchema.shape.body.parse(req.body);
       const { titulo, descripcion, puntoDeInteres, horaDesde, horaHasta } = datos;
 
       if (horaDesde >= horaHasta) {
@@ -50,7 +50,10 @@ export class EventoController {
         return;
       }
 
-      const newEvento = em.create(Evento, datos as unknown as RequiredEntityData<Evento>);
+      const newEvento = em.create(Evento, {
+        ...datos,
+        creador: req.user!.id,
+      } as unknown as RequiredEntityData<Evento>);
       await em.flush();
       res.status(201).json({ message: 'Evento created successfully', data: newEvento });
 
@@ -77,33 +80,58 @@ export class EventoController {
     try {
       const id = Number.parseInt(req.params.id);
       const eventoActual = await em.findOneOrFail(Evento, id);
+      // schemaValidator does not strip the body: parsing drops fields such as `usuarios`.
+      const { puntoDeInteres, tipo, creador, ...datos } = eventoUpdateSchema.shape.body.parse(
+        req.body
+      );
 
-      const horaDesde = req.body.horaDesde ?? eventoActual.horaDesde;
-      const horaHasta = req.body.horaHasta ?? eventoActual.horaHasta;
-      if (horaDesde >= horaHasta) {
+      if (puntoDeInteres !== undefined && puntoDeInteres !== eventoActual.puntoDeInteres.id) {
+        res.status(400).json({ message: 'No se puede cambiar el punto de interés de un evento' });
+        return;
+      }
+
+      const cambiaCreador = creador !== undefined && creador !== eventoActual.creador?.id;
+      if (cambiaCreador) {
+        if (res.locals.rol !== 'admin') {
+          res
+            .status(403)
+            .json({ message: 'Solo un administrador puede cambiar el creador de un evento' });
+          return;
+        }
+        const nuevo = await em.findOne(Usuario, { id: creador });
+        if (nuevo?.tipo !== 'creador') {
+          res.status(400).json({ message: 'El creador de un evento debe ser un usuario creador' });
+          return;
+        }
+      }
+
+      // Compared as dates: the stored values are not strings.
+      const horaDesde = datos.horaDesde ?? eventoActual.horaDesde;
+      const horaHasta = datos.horaHasta ?? eventoActual.horaHasta;
+      if (new Date(horaDesde) >= new Date(horaHasta)) {
         res.status(400).json({
           message: 'El horario de inicio no puede ser superior o igual al horario de finalización',
         });
         return;
       }
 
-      if (req.body.titulo || req.body.puntoDeInteres) {
-        const tituloAVerificar = req.body.titulo ?? eventoActual.titulo;
-        const pdiAVerificar = req.body.puntoDeInteres ?? eventoActual.puntoDeInteres.id;
-
+      if (datos.titulo) {
         const existe = await em.findOne(Evento, {
-          titulo: tituloAVerificar,
-          puntoDeInteres: pdiAVerificar,
+          titulo: datos.titulo,
+          puntoDeInteres: eventoActual.puntoDeInteres.id,
         });
         if (existe && existe.id !== id) {
           res
             .status(409)
-            .json({ message: `Ya existe un evento '${tituloAVerificar}' en ese punto de interés` });
+            .json({ message: `Ya existe un evento '${datos.titulo}' en ese punto de interés` });
           return;
         }
       }
 
-      em.assign(eventoActual, req.body);
+      em.assign(eventoActual, {
+        ...datos,
+        ...(cambiaCreador && { creador }),
+      } as unknown as Partial<Evento>);
       await em.flush();
       res.status(200).json({ message: 'Evento updated successfully', data: eventoActual });
     } catch (error: any) {

@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { orm } from '../db/orm.js';
 import { PuntoDeInteres } from '../../puntoDeInteres/puntoDeInteres.entity.js';
+import { rolActual } from './rolActual.js';
 
 const em = orm.em;
 
@@ -26,9 +27,10 @@ export async function adminOrPdiCreatorValidator(req: Request, res: Response, ne
       return;
     }
 
-    const esAdmin = usuario.tipo === 'admin';
+    const rol = await rolActual(usuario.id!);
+    const esAdmin = rol === 'admin';
     const esCreadorHabilitado =
-      usuario.tipo === 'creador' && (!pdi.privado || pdi.usuario.id === usuario.id);
+      rol === 'creador' && (!pdi.privado || pdi.usuario.id === usuario.id);
 
     if (esAdmin || esCreadorHabilitado) {
       next();

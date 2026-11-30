@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { orm } from '../db/orm.js';
 import { Evento } from '../../evento/evento.entity.js';
+import { rolActual } from './rolActual.js';
 
 const em = orm.em;
 
@@ -16,15 +17,22 @@ export async function adminOrEventoOwnerValidator(req: Request, res: Response, n
       return;
     }
 
-    const esOwner = evento.puntoDeInteres.usuario.id === usuario.id;
-    const esAdmin = usuario.tipo === 'admin';
+    const rol = await rolActual(usuario.id!);
+    const pdi = evento.puntoDeInteres;
+    const esOwner = pdi.usuario.id === usuario.id;
+    const esAdmin = rol === 'admin';
+    // On a public point, each creator also manages the events they created.
+    const esPropio = rol === 'creador' && !pdi.privado && evento.creador?.id === usuario.id;
 
-    if (esOwner || esAdmin) {
+    if (esOwner || esAdmin || esPropio) {
+      res.locals.rol = rol;
       next();
       return;
     }
 
-    res.status(403).json({ message: 'No autorizado: debe ser dueño del PDI del evento o admin' });
+    res.status(403).json({
+      message: 'No autorizado: debe ser el creador del evento, el dueño del punto o un admin',
+    });
   } catch (error: any) {
     res.status(500).json({ message: error.message });
   }

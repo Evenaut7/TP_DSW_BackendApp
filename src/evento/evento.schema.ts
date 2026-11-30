@@ -8,8 +8,8 @@ export const eventoSchema = z.object({
       .max(255, { message: 'titulo no puede superar los 255 caracteres' }),
     descripcion: z
       .string()
-      .min(1, { message: 'titulo no puede estar vacío' })
-      .max(1024, { message: 'titulo no puede superar los 1024 caracteres' }),
+      .min(1, { message: 'descripcion no puede estar vacía' })
+      .max(255, { message: 'descripcion no puede superar los 255 caracteres' }),
     horaDesde: z
       .string()
       .nonempty({ message: 'La hora inicial no puede estar vacia' })
@@ -25,6 +25,9 @@ export const eventoSchema = z.object({
     tags: z
       .array(z.number().positive({ message: 'El id del tag debe ser un numero positivo' }))
       .optional(),
+    tipo: z.enum(['noPeriodico'], { message: 'Tipo de evento no disponible' }).optional(),
+    // Set by the server on creation; on updates only an admin changes it.
+    creador: z.number().int().positive().optional(),
   }),
 });
 

@@ -26,6 +26,8 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
   let municipales: Map<number, number>;
   let current: { id: number; tipo: string; tipoCreador?: string; localidad?: { id: number } };
   let points: number;
+  let upcoming: { titulo: string }[];
+  let find: sinon.SinonStub;
 
   before(() => {
     app = express();
@@ -40,6 +42,7 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
     municipales = new Map();
     current = { id: SELF.id, tipo: 'creador', localidad: { id: ROSARIO } };
     points = 0;
+    upcoming = [];
 
     const em = orm.em as any;
     sandbox.stub(em, 'findOne').callsFake(async (...args: any[]) => {
@@ -53,6 +56,7 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
     });
     sandbox.stub(em, 'findOneOrFail').callsFake(async () => current);
     sandbox.stub(em, 'count').callsFake(async () => points);
+    find = sandbox.stub(em, 'find').callsFake(async () => upcoming);
     create = sandbox.stub(em, 'create').returns({ id: 50 });
     assign = sandbox.stub(em, 'assign');
     flush = sandbox.stub(em, 'flush').resolves();
@@ -267,6 +271,23 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
 
       expect(res.status).to.equal(200);
     });
+
+    for (const tipo of ['usuario', 'admin']) {
+      it(`rejects turning a creator with upcoming events into ${tipo}`, async () => {
+        upcoming = [{ titulo: 'Feria' }, { titulo: 'Recital' }];
+
+        const res = await edit({ tipo });
+
+        expect(res.status).to.equal(409);
+        expect(res.body.message).to.equal(
+          'Antes de cambiar el tipo, borrá sus eventos próximos o asignalos a otro creador: Feria, Recital'
+        );
+        const where = find.firstCall.args[1];
+        expect(where.creador).to.equal(SELF.id);
+        expect(where.horaHasta.$gt).to.be.instanceOf(Date);
+        expectNotSaved();
+      });
+    }
 
     it('rejects a creator type for a user who is not a creator', async () => {
       current.tipo = 'usuario';

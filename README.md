@@ -138,6 +138,10 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 | Método | Endpoint | Descripción |
 |---|---|---|
 | `POST` | `/api/eventos` | Crea un evento y avisa por correo a quienes tienen el punto de interés en favoritos. Un admin puede crear en cualquier punto; un creador, en puntos públicos o propios (`403` en otro caso, `404` si el punto no existe). |
+| `PUT`, `PATCH` | `/api/eventos/:id` | Un admin, el dueño del punto o, en un punto público, el creador del evento (`403` en otro caso). No se puede cambiar el punto (`400`). Solo un admin cambia el `creador`, que debe ser un usuario creador. |
+| `DELETE` | `/api/eventos/:id` | Los mismos permisos que la edición. |
+
+Cada evento guarda su `creador` (los anteriores no lo tienen y quedan a cargo del dueño del punto). El rol se lee de la base, así un cambio de rol rige de inmediato. Quien deja de ser creador no puede tener eventos próximos (`409`).
 
 ### Recomendaciones
 | Método | Endpoint | Descripción |
