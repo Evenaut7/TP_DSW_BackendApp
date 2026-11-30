@@ -28,6 +28,8 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
   let points: number;
   let upcoming: { titulo: string }[];
   let find: sinon.SinonStub;
+  let remove: sinon.SinonStub;
+  let removeAll: sinon.SinonSpy;
 
   before(() => {
     app = express();
@@ -61,6 +63,8 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
     assign = sandbox.stub(em, 'assign');
     flush = sandbox.stub(em, 'flush').resolves();
     sandbox.stub(em, 'persistAndFlush').resolves();
+    remove = sandbox.stub(em, 'removeAndFlush').resolves();
+    removeAll = sandbox.spy();
   });
 
   afterEach(() => {
@@ -147,6 +151,56 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
 
       expect(res.status).to.equal(409);
       expectNotCreated();
+    });
+  });
+
+  describe('deletion', () => {
+    const del = () => {
+      Object.assign(current, {
+        favoritos: { removeAll },
+        agendaEvento: { removeAll },
+        valoraciones: [],
+      });
+      return request(app).delete(`/api/usuarios/${SELF.id}`).set('Cookie', cookie(ADMIN));
+    };
+
+    // Nothing may be removed before the request is rejected.
+    const expectNothingRemoved = () => {
+      expect(removeAll.called).to.be.false;
+      expect(flush.called).to.be.false;
+      expect(remove.called).to.be.false;
+    };
+
+    it('rejects deleting a creator with upcoming events', async () => {
+      upcoming = [{ titulo: 'Feria' }];
+
+      const res = await del();
+
+      expect(res.status).to.equal(409);
+      expect(res.body.message).to.equal(
+        'Antes de eliminar el usuario, borrá sus eventos próximos o asignalos a otro creador: Feria'
+      );
+      expect(find.firstCall.args[1].creador).to.equal(SELF.id);
+      expectNothingRemoved();
+    });
+
+    it('rejects deleting a user who owns points of interest', async () => {
+      points = 1;
+
+      const res = await del();
+
+      expect(res.status).to.equal(409);
+      expect(res.body.message).to.equal(
+        'Antes de eliminar el usuario, asigná sus puntos de interés a otro creador'
+      );
+      expectNothingRemoved();
+    });
+
+    it('deletes a user with nothing in charge', async () => {
+      const res = await del();
+
+      expect(res.status).to.equal(200);
+      expect(remove.calledOnce).to.be.true;
     });
   });
 

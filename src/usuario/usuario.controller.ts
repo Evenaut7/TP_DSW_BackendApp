@@ -66,6 +66,17 @@ export class UsuarioController {
     return null;
   }
 
+  /** Titles of the upcoming events the user created, ready for a message; null when none. */
+  private async eventosACargo(usuarioId: number): Promise<string | null> {
+    const proximos = await em.find(Evento, {
+      creador: usuarioId,
+      horaHasta: { $gt: new Date() },
+    });
+    if (proximos.length === 0) return null;
+    const titulos = proximos.slice(0, 3).map((evento) => evento.titulo);
+    return `${titulos.join(', ')}${proximos.length > titulos.length ? ' y otros' : ''}`;
+  }
+
   findAll = async (req: Request, res: Response): Promise<void> => {
     try {
       const usuarios = await em.find(
@@ -204,12 +215,10 @@ export class UsuarioController {
       }
       // The same applies to what is still ahead of the events they created.
       if (tipo !== 'creador' && usuario.tipo === 'creador') {
-        const proximos = await em.find(Evento, { creador: id, horaHasta: { $gt: new Date() } });
-        if (proximos.length > 0) {
-          const titulos = proximos.slice(0, 3).map((evento) => evento.titulo);
-          const resto = proximos.length > titulos.length ? ' y otros' : '';
+        const eventos = await this.eventosACargo(id);
+        if (eventos) {
           res.status(409).json({
-            message: `Antes de cambiar el tipo, borrá sus eventos próximos o asignalos a otro creador: ${titulos.join(', ')}${resto}`,
+            message: `Antes de cambiar el tipo, borrá sus eventos próximos o asignalos a otro creador: ${eventos}`,
           });
           return;
         }
@@ -360,6 +369,21 @@ export class UsuarioController {
         { id },
         { populate: ['favoritos', 'agendaEvento', 'valoraciones'] }
       );
+
+      // Checked before removing anything: nothing is lost when the deletion is rejected.
+      if ((await em.count(PuntoDeInteres, { usuario: id })) > 0) {
+        res.status(409).json({
+          message: 'Antes de eliminar el usuario, asigná sus puntos de interés a otro creador',
+        });
+        return;
+      }
+      const eventos = await this.eventosACargo(id);
+      if (eventos) {
+        res.status(409).json({
+          message: `Antes de eliminar el usuario, borrá sus eventos próximos o asignalos a otro creador: ${eventos}`,
+        });
+        return;
+      }
 
       usuario.favoritos.removeAll();
       usuario.agendaEvento.removeAll();

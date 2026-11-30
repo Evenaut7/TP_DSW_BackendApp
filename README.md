@@ -120,7 +120,7 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 | `GET` | `/api/usuarios` | Admin |
 | `GET` | `/api/usuarios/:id` | El propio usuario o un admin |
 | `PUT` | `/api/usuarios/:id` | El propio usuario o un admin. Cambiar `tipo` requiere admin. Los campos desconocidos se ignoran. |
-| `DELETE` | `/api/usuarios/:id` | Admin |
+| `DELETE` | `/api/usuarios/:id` | Admin. Se rechaza (`409`), sin borrar nada, si tiene puntos de interés o eventos próximos a su cargo |
 
 - `tipoCreador` (`privado` o `municipal`) solo existe para `creador`; si falta, es privado. Solo un admin lo cambia.
 - Cada localidad admite un único creador municipal (`409`).

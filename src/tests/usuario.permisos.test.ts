@@ -48,6 +48,7 @@ describe('Unit Tests: user permissions (/api/usuarios)', () => {
       .stub(em, 'findOne')
       .callsFake(async (...args: any[]) => (args[0] === Localidad ? { id: 3 } : null));
     sandbox.stub(em, 'find').resolves([]);
+    sandbox.stub(em, 'count').resolves(0);
     sandbox.stub(em, 'findOneOrFail').callsFake(async () => ({
       id: SELF.id,
       tipo: SELF.tipo,
