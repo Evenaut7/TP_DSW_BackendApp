@@ -121,6 +121,18 @@ describe('Unit Tests: managing an event (PUT and DELETE /api/eventos/:id)', () =
     expect(assign.firstCall.args[1]).to.deep.equal({ titulo: 'Otro título' });
   });
 
+  it('loads the current tags before replacing them, so that removing them all is saved', async () => {
+    const res = await put({ tags: [] });
+
+    expect(res.status).to.equal(200);
+    expect(assign.firstCall.args[1]).to.deep.equal({ tags: [] });
+    // The ORM does not mark a collection it never loaded as changed when it is emptied.
+    const populated = (orm.em as any).findOneOrFail
+      .getCalls()
+      .some((call: any) => call.args[2]?.populate.includes('tags'));
+    expect(populated).to.be.true;
+  });
+
   it('rejects moving an event to another point with 400', async () => {
     const res = await put({ puntoDeInteres: 8 }, AUTHOR);
 

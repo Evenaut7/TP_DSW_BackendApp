@@ -80,7 +80,8 @@ export class EventoController {
   update = async (req: Request, res: Response) => {
     try {
       const id = Number.parseInt(req.params.id);
-      const eventoActual = await em.findOneOrFail(Evento, id);
+      // Tags are loaded first: emptying a collection that was never loaded is not saved.
+      const eventoActual = await em.findOneOrFail(Evento, id, { populate: ['tags'] });
       // schemaValidator does not strip the body: parsing drops fields such as `usuarios`.
       const { puntoDeInteres, tipo, creador, ...datos } = eventoUpdateSchema.shape.body.parse(
         req.body
