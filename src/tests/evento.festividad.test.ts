@@ -79,6 +79,14 @@ describe('Unit Tests: next occurrence of an event', () => {
     );
   });
 
+  it('never ends before it starts when only the end falls on 29 February', () => {
+    const night = ['festividad', '2028-02-28T20:00', '2028-02-29T02:00'] as const;
+
+    expect(next(...night, '2029-01-01T00:00')).to.deep.equal(
+      range('2029-02-28T20:00', '2029-03-01T02:00')
+    );
+  });
+
   it('is included when an event is sent to the client', () => {
     const event = orm.em.fork().merge(Evento, {
       id: 987654,

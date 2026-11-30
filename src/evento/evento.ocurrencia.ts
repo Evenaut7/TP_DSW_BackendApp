@@ -40,15 +40,19 @@ export function proximaOcurrencia(evento: Programado, ahora: Date) {
   const anioDe = (fecha: Date) => new Date(fecha.getTime() - ARGENTINA_OFFSET).getUTCFullYear();
   // Both ends keep their date: an edition may cross the new year.
   const cruce = anioDe(hasta) - anioDe(desde);
-  const anioActual = anioDe(ahora);
+  const edicion = (anio: number) => {
+    const inicio = enElAnio(desde, anio);
+    const fin = enElAnio(hasta, anio + cruce);
+    // Moving a 29 February end to the 28th could put it before the start: keep the length then.
+    const largo = hasta.getTime() - desde.getTime();
+    return { inicio, fin: fin > inicio ? fin : inicio + largo };
+  };
   // Last year's edition may still be running if it crosses the new year.
-  let anio = Math.max(anioDe(desde), anioActual - 1);
-  while (enElAnio(hasta, anio + cruce) <= ahora.getTime()) {
+  let anio = Math.max(anioDe(desde), anioDe(ahora) - 1);
+  while (edicion(anio).fin <= ahora.getTime()) {
     anio += 1;
   }
 
-  return {
-    desde: new Date(enElAnio(desde, anio)),
-    hasta: new Date(enElAnio(hasta, anio + cruce)),
-  };
+  const { inicio, fin } = edicion(anio);
+  return { desde: new Date(inicio), hasta: new Date(fin) };
 }
