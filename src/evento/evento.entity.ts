@@ -40,13 +40,25 @@ export class Evento extends BaseEntity {
   @ManyToOne(() => PuntoDeInteres, { nullable: false, onDelete: 'CASCADE' })
   puntoDeInteres!: Rel<PuntoDeInteres>;
 
-  // 'noPeriodico' or 'festividad'; periodic events come next.
+  // 'noPeriodico', 'periodico' or 'festividad'.
   @Property({ nullable: false, type: 'string', default: 'noPeriodico' })
   tipo?: string = 'noPeriodico';
 
   // File name of the image; only festivities have one.
   @Property({ nullable: true, type: 'string' })
   imagen?: string | null;
+
+  // The next three only apply to periodic events. Weekdays go from 1 (Monday) to 7.
+  @Property({ nullable: true, type: 'json' })
+  dias?: number[] | null;
+
+  // Shown to visitors; it does not change the dates.
+  @Property({ nullable: true, type: 'boolean' })
+  abreFeriado?: boolean | null;
+
+  // YYYY-MM-DD, kept as text so that no time zone can move it.
+  @Property({ nullable: true, type: 'string', length: 10 })
+  repiteHasta?: string | null;
 
   /** The current or next time it happens; null once it is history. */
   @Property({ persist: false, type: 'json' })

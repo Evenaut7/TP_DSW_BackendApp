@@ -143,6 +143,8 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 
 **Festividades** (`tipo: "festividad"`): se repiten cada año en la misma fecha (un 29 de febrero pasa al 28), duran menos de un año y admiten una `imagen` opcional. Las crea, edita y borra el creador municipal de la localidad del punto, sea público o privado, o un admin; si las crea un admin quedan a nombre de ese municipal. El tipo no se puede cambiar. Como pertenecen al cargo municipal, no impiden cambiar o borrar a quien las creó.
 
+**Periódicos** (`tipo: "periodico"`): se repiten los días de `dias` (1 lunes a 7 domingo, al menos uno) desde la fecha de `horaDesde`, con el mismo horario; cada fecha dura como máximo 24 horas. `repiteHasta` (`AAAA-MM-DD`, opcional; `null` la quita) fija la última fecha y `abreFeriado` es informativo. Los permisos son los de un evento común.
+
 Cada evento devuelve `proxima` (`{ desde, hasta }` en curso o siguiente; `null` si ya es historial).
 
 Cada evento guarda su `creador` (los anteriores no lo tienen y quedan a cargo del dueño del punto). El rol se lee de la base, así un cambio de rol rige de inmediato. Quien deja de ser creador no puede tener eventos próximos (`409`).

@@ -26,7 +26,12 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
   let municipales: Map<number, number>;
   let current: { id: number; tipo: string; tipoCreador?: string; localidad?: { id: number } };
   let points: number;
-  let upcoming: { titulo: string }[];
+  let upcoming: object[];
+  const inFuture = (titulo: string) => ({
+    titulo,
+    horaDesde: new Date(Date.now() + 86_400_000),
+    horaHasta: new Date(Date.now() + 90_000_000),
+  });
   let find: sinon.SinonStub;
   let remove: sinon.SinonStub;
   let removeAll: sinon.SinonSpy;
@@ -172,7 +177,7 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
     };
 
     it('rejects deleting a creator with upcoming events', async () => {
-      upcoming = [{ titulo: 'Feria' }];
+      upcoming = [inFuture('Feria')];
 
       const res = await del();
 
@@ -328,7 +333,7 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
 
     for (const tipo of ['usuario', 'admin']) {
       it(`rejects turning a creator with upcoming events into ${tipo}`, async () => {
-        upcoming = [{ titulo: 'Feria' }, { titulo: 'Recital' }];
+        upcoming = [inFuture('Feria'), inFuture('Recital')];
 
         const res = await edit({ tipo });
 
@@ -338,12 +343,36 @@ describe('Unit Tests: user types and locality (/api/usuarios)', () => {
         );
         const where = find.firstCall.args[1];
         expect(where.creador).to.equal(SELF.id);
-        expect(where.horaHasta.$gt).to.be.instanceOf(Date);
         // Festivities belong to the municipal office, so they do not hold anyone back.
         expect(where.tipo).to.deep.equal({ $ne: 'festividad' });
         expectNotSaved();
       });
     }
+
+    const past = {
+      horaDesde: new Date('2020-01-04T10:00'),
+      horaHasta: new Date('2020-01-04T18:00'),
+    };
+
+    it('is not held back by events that are already history', async () => {
+      upcoming = [
+        { titulo: 'Recital', ...past },
+        { titulo: 'Feria', tipo: 'periodico', dias: [6], repiteHasta: '2020-02-01', ...past },
+      ];
+
+      const res = await edit({ tipo: 'usuario' });
+
+      expect(res.status).to.equal(200);
+    });
+
+    it('is held back by a periodic event that is still repeating', async () => {
+      upcoming = [{ titulo: 'Feria', tipo: 'periodico', dias: [6], ...past }];
+
+      const res = await edit({ tipo: 'usuario' });
+
+      expect(res.status).to.equal(409);
+      expectNotSaved();
+    });
 
     it('rejects a creator type for a user who is not a creator', async () => {
       current.tipo = 'usuario';

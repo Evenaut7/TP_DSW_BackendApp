@@ -9,7 +9,29 @@ export interface NewEventNotification {
   horaHasta: string;
   puntoDeInteresId: number;
   tipo?: string;
+  dias?: number[] | null;
+  abreFeriado?: boolean | null;
+  repiteHasta?: string | null;
 }
+
+const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados', 'domingos'];
+
+/** The lines that tell how an event repeats; none for a non periodic one. */
+const repeticion = (evento: NewEventNotification): string[] => {
+  if (evento.tipo === 'festividad') return ['Se repite todos los años.'];
+  if (evento.tipo !== 'periodico' || !evento.dias?.length) return [];
+
+  const dias = [...evento.dias].sort((a, b) => a - b).map((dia) => DIAS[dia - 1]);
+  const lista = dias.length > 1 ? `${dias.slice(0, -1).join(', ')} y ${dias.at(-1)}` : dias[0];
+  const hasta = evento.repiteHasta
+    ? ` hasta el ${evento.repiteHasta.split('-').reverse().join('/')}`
+    : '';
+  const feriados =
+    evento.abreFeriado == null
+      ? []
+      : [evento.abreFeriado ? 'Abre los feriados.' : 'No abre los feriados.'];
+  return [`Se repite los ${lista}${hasta}.`, ...feriados];
+};
 
 const formatDateTime = (value: string) => {
   const date = new Date(value);
@@ -55,7 +77,7 @@ export class EventoNotifier {
         `Punto de interés: ${pdi.nombre}`,
         `Comienza: ${formatDateTime(evento.horaDesde)}`,
         `Termina: ${formatDateTime(evento.horaHasta)}`,
-        ...(evento.tipo === 'festividad' ? ['Se repite todos los años.'] : []),
+        ...repeticion(evento),
       ].join('\n');
 
       // One message per recipient, so users never see each other's address.

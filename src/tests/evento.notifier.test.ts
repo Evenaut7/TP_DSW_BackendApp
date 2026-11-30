@@ -88,6 +88,20 @@ describe('Unit Tests: new event email notification', () => {
     expect(sendMail.firstCall.args[0].text).to.include('Se repite todos los años.');
   });
 
+  it('says on which days a periodic event repeats, until when and about holidays', async () => {
+    await notifier.notifyCreated({
+      ...evento,
+      tipo: 'periodico',
+      dias: [6, 1, 7],
+      repiteHasta: '2027-03-31',
+      abreFeriado: false,
+    });
+
+    const { text } = sendMail.firstCall.args[0];
+    expect(text).to.include('Se repite los lunes, sábados y domingos hasta el 31/03/2027.');
+    expect(text).to.include('No abre los feriados.');
+  });
+
   it('says nothing about repetition for a non periodic event', async () => {
     await notifier.notifyCreated({ ...evento, tipo: 'noPeriodico' });
 

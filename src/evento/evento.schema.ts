@@ -26,7 +26,19 @@ export const eventoSchema = z.object({
       .array(z.number().positive({ message: 'El id del tag debe ser un numero positivo' }))
       .optional(),
     tipo: z
-      .enum(['noPeriodico', 'festividad'], { message: 'Tipo de evento no disponible' })
+      .enum(['noPeriodico', 'periodico', 'festividad'], { message: 'Tipo de evento no disponible' })
+      .optional(),
+    // The next three only for periodic events.
+    dias: z
+      .array(z.number().int().min(1).max(7))
+      .max(7)
+      .refine((dias) => new Set(dias).size === dias.length, { message: 'Hay días repetidos' })
+      .nullable()
+      .optional(),
+    abreFeriado: z.boolean().nullable().optional(),
+    repiteHasta: z.iso
+      .date({ message: 'La fecha final debe tener el formato AAAA-MM-DD' })
+      .nullable()
       .optional(),
     // Only for festivities; null removes it.
     imagen: z.string().min(1).max(255).nullable().optional(),

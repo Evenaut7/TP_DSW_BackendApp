@@ -6,6 +6,7 @@ import { Evento } from './evento.entity.js';
 import { Usuario } from '../usuario/usuario.entity.js';
 import { eventoSchema, eventoUpdateSchema } from './evento.schema.js';
 import { eventoNotifier } from './evento.notifier.js';
+import { proximaOcurrencia } from './evento.ocurrencia.js';
 import {
   esMunicipalDe,
   municipalDe,
@@ -15,12 +16,44 @@ import {
 
 const em = orm.em as EntityManager;
 
-const DURACION_MAXIMA_FESTIVIDAD = 365 * 24 * 60 * 60 * 1000;
+const UN_DIA = 24 * 60 * 60 * 1000;
+const DURACION_MAXIMA_FESTIVIDAD = 365 * UN_DIA;
 const SOLO_FESTIVIDADES = 'Solo las festividades llevan imagen';
 const FESTIVIDAD_LARGA = 'Una festividad debe durar menos de un año';
 
 const duraDemasiado = (desde: Date | string, hasta: Date | string) =>
   new Date(hasta).getTime() - new Date(desde).getTime() >= DURACION_MAXIMA_FESTIVIDAD;
+
+type Repeticion = {
+  tipo?: string;
+  horaDesde: Date | string;
+  horaHasta: Date | string;
+  dias?: number[] | null;
+  repiteHasta?: string | null;
+};
+
+/** Why the repetition of a periodic event, as it would be saved, is not acceptable; or null. */
+function errorDePeriodico(evento: Repeticion): string | null {
+  if (!evento.dias?.length) return 'Un evento periódico necesita al menos un día';
+  const desde = new Date(evento.horaDesde);
+  if (new Date(evento.horaHasta).getTime() - desde.getTime() > UN_DIA) {
+    return 'Cada fecha de un evento periódico dura como máximo 24 horas';
+  }
+  // Asked from just before the first date: there must be at least one occurrence.
+  if (!proximaOcurrencia(evento, new Date(desde.getTime() - 1))) {
+    return 'No hay ninguna fecha de repetición en ese período';
+  }
+  return null;
+}
+
+/** Whether the request sets any field that only periodic events have. */
+const traeRepeticion = (datos: {
+  dias?: number[] | null;
+  abreFeriado?: boolean | null;
+  repiteHasta?: string | null;
+}) => Boolean(datos.dias?.length || datos.repiteHasta || datos.abreFeriado != null);
+
+const SOLO_PERIODICOS = 'Solo los eventos periódicos se repiten por días';
 
 export class EventoController {
   findAll = async (req: Request, res: Response) => {
@@ -65,6 +98,17 @@ export class EventoController {
         return;
       }
 
+      const errorRepeticion =
+        datos.tipo === 'periodico'
+          ? errorDePeriodico(datos)
+          : traeRepeticion(datos)
+            ? SOLO_PERIODICOS
+            : null;
+      if (errorRepeticion) {
+        res.status(400).json({ message: errorRepeticion });
+        return;
+      }
+
       // A festivity created by an admin is still the one of the locality's municipal creator.
       let creador = req.user!.id!;
       if (esFestividad && res.locals.rol === 'admin') {
@@ -99,6 +143,11 @@ export class EventoController {
         horaHasta,
         puntoDeInteresId: puntoDeInteres,
         ...(datos.tipo && { tipo: datos.tipo }),
+        ...(datos.tipo === 'periodico' && {
+          dias: datos.dias,
+          abreFeriado: datos.abreFeriado,
+          repiteHasta: datos.repiteHasta,
+        }),
       });
     } catch (error: any) {
       if (error instanceof UniqueConstraintViolationException) {
@@ -170,6 +219,24 @@ export class EventoController {
 
       if (esFestividad && duraDemasiado(horaDesde, horaHasta)) {
         res.status(400).json({ message: FESTIVIDAD_LARGA });
+        return;
+      }
+
+      const errorRepeticion =
+        eventoActual.tipo === 'periodico'
+          ? errorDePeriodico({
+              tipo: 'periodico',
+              horaDesde,
+              horaHasta,
+              dias: datos.dias === undefined ? eventoActual.dias : datos.dias,
+              repiteHasta:
+                datos.repiteHasta === undefined ? eventoActual.repiteHasta : datos.repiteHasta,
+            })
+          : traeRepeticion(datos)
+            ? SOLO_PERIODICOS
+            : null;
+      if (errorRepeticion) {
+        res.status(400).json({ message: errorRepeticion });
         return;
       }
 

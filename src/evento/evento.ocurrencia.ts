@@ -1,11 +1,37 @@
 // Argentina has been three hours behind UTC all year round, with no daylight saving time.
 const ARGENTINA_OFFSET = 3 * 60 * 60 * 1000;
+const UN_DIA = 24 * 60 * 60 * 1000;
 
 type Programado = {
   tipo?: string;
   horaDesde: Date | string;
   horaHasta: Date | string;
+  /** Weekdays of a periodic event, from 1 (Monday) to 7 (Sunday). */
+  dias?: number[] | null;
+  /** Last date, as YYYY-MM-DD, on which a periodic event happens; none repeats forever. */
+  repiteHasta?: string | null;
 };
+
+/** The next time a periodic event happens: its first time sets the date, the hour and the length. */
+function proximaSemanal(evento: Programado, desde: Date, duracion: number, ahora: Date) {
+  const reloj = (instante: number) => instante - ARGENTINA_OFFSET;
+  const medianoche = (instante: number) => Math.floor(reloj(instante) / UN_DIA) * UN_DIA;
+  const primerDia = medianoche(desde.getTime());
+  const hora = reloj(desde.getTime()) - primerDia;
+  // Yesterday's occurrence may still be running; a week ahead always holds the next one.
+  const inicial = Math.max(primerDia, medianoche(ahora.getTime()) - UN_DIA);
+
+  for (let dia = inicial; dia <= inicial + 8 * UN_DIA; dia += UN_DIA) {
+    if (evento.repiteHasta && new Date(dia).toISOString().slice(0, 10) > evento.repiteHasta) break;
+    const diaDeSemana = new Date(dia).getUTCDay() || 7;
+    if (!evento.dias?.includes(diaDeSemana)) continue;
+    const inicio = dia + hora + ARGENTINA_OFFSET;
+    if (inicio + duracion > ahora.getTime()) {
+      return { desde: new Date(inicio), hasta: new Date(inicio + duracion) };
+    }
+  }
+  return null;
+}
 
 /** The same day and time of `base` (Argentine clock) in another year; 29 February falls on the 28th. */
 function enElAnio(base: Date, anio: number): number {
@@ -27,12 +53,16 @@ function enElAnio(base: Date, anio: number): number {
 
 /**
  * Start and end of the current or next time an event happens, or null once it is history.
- * `horaDesde` and `horaHasta` are the first time; a festivity repeats them every year.
+ * `horaDesde` and `horaHasta` are the first time; a festivity repeats them every year and a
+ * periodic event on its weekdays.
  */
 export function proximaOcurrencia(evento: Programado, ahora: Date) {
   const desde = new Date(evento.horaDesde);
   const hasta = new Date(evento.horaHasta);
 
+  if (evento.tipo === 'periodico') {
+    return proximaSemanal(evento, desde, hasta.getTime() - desde.getTime(), ahora);
+  }
   if (evento.tipo !== 'festividad') {
     return hasta > ahora ? { desde, hasta } : null;
   }

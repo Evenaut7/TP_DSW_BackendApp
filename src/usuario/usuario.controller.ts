@@ -9,6 +9,7 @@ import bcrypt from 'bcryptjs';
 import { config } from '../shared/config.js';
 import { PuntoDeInteres } from '../puntoDeInteres/puntoDeInteres.entity.js';
 import { Evento } from '../evento/evento.entity.js';
+import { proximaOcurrencia } from '../evento/evento.ocurrencia.js';
 
 const em = orm.em;
 
@@ -69,11 +70,10 @@ export class UsuarioController {
   /** Titles of the upcoming events the user created, ready for a message; null when none. */
   private async eventosACargo(usuarioId: number): Promise<string | null> {
     // Festivities belong to the municipal office, which the next municipal creator takes over.
-    const proximos = await em.find(Evento, {
-      creador: usuarioId,
-      tipo: { $ne: 'festividad' },
-      horaHasta: { $gt: new Date() },
-    });
+    const eventos = await em.find(Evento, { creador: usuarioId, tipo: { $ne: 'festividad' } });
+    // A periodic event is still ahead after its first date, so each next occurrence is computed.
+    const ahora = new Date();
+    const proximos = eventos.filter((evento) => proximaOcurrencia(evento, ahora));
     if (proximos.length === 0) return null;
     const titulos = proximos.slice(0, 3).map((evento) => evento.titulo);
     return `${titulos.join(', ')}${proximos.length > titulos.length ? ' y otros' : ''}`;
