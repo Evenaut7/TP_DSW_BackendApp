@@ -70,6 +70,15 @@ describe('Unit Tests: next occurrence of an event', () => {
     );
   });
 
+  it('ends on the same date every year, also across the end of February', () => {
+    const range2027 = ['festividad', '2027-02-27T10:00', '2027-03-02T20:00'] as const;
+
+    // 2028 is a leap year: the edition has one day more.
+    expect(next(...range2027, '2028-01-01T00:00')).to.deep.equal(
+      range('2028-02-27T10:00', '2028-03-02T20:00')
+    );
+  });
+
   it('is included when an event is sent to the client', () => {
     const event = orm.em.fork().merge(Evento, {
       id: 987654,
@@ -267,6 +276,27 @@ describe('Unit Tests: festivities (/api/eventos)', () => {
 
     it('rejects changing the type of an event', async () => {
       const res = await put(MUNICIPAL, { tipo: 'noPeriodico' });
+
+      expect(res.status).to.equal(400);
+      expectNothingSaved();
+    });
+
+    for (const [change, body] of [
+      ['an end a year after the start', { horaHasta: '2027-12-08 10:00:00' }],
+      ['a start a year before the end', { horaDesde: '2025-12-01 10:00:00' }],
+    ] as const) {
+      it(`rejects ${change}`, async () => {
+        const res = await put(MUNICIPAL, body);
+
+        expect(res.status).to.equal(400);
+        expectNothingSaved();
+      });
+    }
+
+    it('rejects adding an image to an event that is not a festivity', async () => {
+      event.tipo = 'noPeriodico';
+
+      const res = await put(ADMIN, { imagen: 'x.jpg' });
 
       expect(res.status).to.equal(400);
       expectNothingSaved();

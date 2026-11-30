@@ -37,18 +37,18 @@ export function proximaOcurrencia(evento: Programado, ahora: Date) {
     return hasta > ahora ? { desde, hasta } : null;
   }
 
-  const duracion = hasta.getTime() - desde.getTime();
-  const anioActual = new Date(ahora.getTime() - ARGENTINA_OFFSET).getUTCFullYear();
+  const anioDe = (fecha: Date) => new Date(fecha.getTime() - ARGENTINA_OFFSET).getUTCFullYear();
+  // Both ends keep their date: an edition may cross the new year.
+  const cruce = anioDe(hasta) - anioDe(desde);
+  const anioActual = anioDe(ahora);
   // Last year's edition may still be running if it crosses the new year.
-  let anio = Math.max(
-    new Date(desde.getTime() - ARGENTINA_OFFSET).getUTCFullYear(),
-    anioActual - 1
-  );
-  let inicio = enElAnio(desde, anio);
-  while (inicio + duracion <= ahora.getTime()) {
+  let anio = Math.max(anioDe(desde), anioActual - 1);
+  while (enElAnio(hasta, anio + cruce) <= ahora.getTime()) {
     anio += 1;
-    inicio = enElAnio(desde, anio);
   }
 
-  return { desde: new Date(inicio), hasta: new Date(inicio + duracion) };
+  return {
+    desde: new Date(enElAnio(desde, anio)),
+    hasta: new Date(enElAnio(hasta, anio + cruce)),
+  };
 }
