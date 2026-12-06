@@ -1,3 +1,4 @@
+import './shared/timezone.js';
 import 'reflect-metadata';
 import cookieParser from 'cookie-parser';
 import express, { NextFunction, Request, Response } from 'express';
