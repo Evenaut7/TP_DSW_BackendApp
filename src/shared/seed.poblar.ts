@@ -13,6 +13,24 @@ import { HISTORIAS, LOCALIDADES, PROVINCIAS, PUNTOS, TAGS } from './seed.datos.j
 export const SEED_PASSWORD = '123456';
 export const SEED_DOMAIN = 'dswdiscover.com';
 
+export interface OpcionesSeed {
+  /** Convierte un nombre de archivo de `uploads/` al valor guardado en BD (ej. URL de Cloudinary). */
+  resolverImagen?: (archivo: string) => string | undefined;
+  adminEmail?: string;
+  adminPassword?: string;
+  userPassword?: string;
+  saltRounds?: number;
+}
+
+/** Devuelve los nombres de archivo de imagen únicos referenciados por el seed. */
+export function imagenesDelSeed(): string[] {
+  const nombres = new Set<string>();
+  for (const l of LOCALIDADES) if (l.imagen) nombres.add(l.imagen);
+  for (const p of PUNTOS) if (p.imagen) nombres.add(p.imagen);
+  for (const h of HISTORIAS) if (h.imagen) nombres.add(h.imagen);
+  return [...nombres];
+}
+
 const ARGENTINA_OFFSET_HOURS = 3;
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -100,8 +118,13 @@ function diaPasado(dia: number, hoy = new Date()): number {
  * Fills an empty database: the same data on every run, with dates relative to today so that every
  * point keeps one finished event, two weekly ones and one upcoming one.
  */
-export async function poblar(em: EntityManager): Promise<void> {
-  const hash = bcrypt.hashSync(SEED_PASSWORD, 10);
+export async function poblar(em: EntityManager, opciones: OpcionesSeed = {}): Promise<void> {
+  const resolverImagen = opciones.resolverImagen ?? ((archivo: string) => archivo);
+  const saltRounds = opciones.saltRounds ?? 10;
+  const hash = bcrypt.hashSync(opciones.userPassword ?? SEED_PASSWORD, saltRounds);
+  const adminHash = opciones.adminPassword
+    ? bcrypt.hashSync(opciones.adminPassword, saltRounds)
+    : hash;
   const hoy = new Date();
 
   const provincias = new Map<string, Provincia>();
@@ -131,7 +154,7 @@ export async function poblar(em: EntityManager): Promise<void> {
     const localidad = new Localidad();
     localidad.nombre = dato.nombre;
     localidad.provincia = provincias.get(dato.provincia) as Provincia;
-    localidad.imagen = dato.imagen;
+    localidad.imagen = dato.imagen ? resolverImagen(dato.imagen) : undefined;
     localidad.descripcion = dato.descripcion;
     localidad.lat = dato.lat;
     localidad.lng = dato.lng;
@@ -154,7 +177,7 @@ export async function poblar(em: EntityManager): Promise<void> {
     usuario.gmail = gmail;
     usuario.tipo = tipo;
     usuario.tipoCreador = tipoCreador;
-    usuario.cuit = cuit ?? `20-${String(40000000 + numeroUsuario)}-${numeroUsuario % 10}`;
+    usuario.cuit = cuit ?? `20${String(40000000 + numeroUsuario)}${numeroUsuario % 10}`;
     usuario.password = hash;
     usuario.localidad = localidad;
     em.persist(usuario);
@@ -163,13 +186,13 @@ export async function poblar(em: EntityManager): Promise<void> {
 
   const admin = nuevoUsuario(
     'admin',
-    `admin@${SEED_DOMAIN}`,
+    opciones.adminEmail ?? `admin@${SEED_DOMAIN}`,
     'admin',
     localidades.get('CABA') as Localidad,
     undefined,
     '20123456789'
   );
-  void admin;
+  admin.password = adminHash;
 
   // Five users per locality: the municipal creator, a private creator and three clients.
   const municipales = new Map<string, Usuario>();
@@ -221,7 +244,7 @@ export async function poblar(em: EntityManager): Promise<void> {
     const punto = new PuntoDeInteres();
     punto.nombre = dato.nombre;
     punto.descripcion = dato.descripcion;
-    punto.imagen = dato.imagen;
+    punto.imagen = resolverImagen(dato.imagen) ?? dato.imagen;
     punto.calle = dato.calle;
     punto.altura = dato.altura;
     punto.privado = dato.privado;
@@ -334,7 +357,7 @@ export async function poblar(em: EntityManager): Promise<void> {
     historia.fechaDesde = new Date(dato.desde.replace(' ', 'T') + '-03:00');
     if (dato.hasta) historia.fechaHasta = new Date(dato.hasta.replace(' ', 'T') + '-03:00');
     historia.descripcion = dato.descripcion;
-    historia.imagen = dato.imagen;
+    historia.imagen = dato.imagen ? (resolverImagen(dato.imagen) ?? punto.imagen) : undefined;
     historia.puntoDeInteres = punto;
     em.persist(historia);
   }

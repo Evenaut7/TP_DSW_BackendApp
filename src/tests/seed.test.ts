@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { MikroORM, type EntityManager } from '@mikro-orm/mysql';
-import { poblar, SEED_DOMAIN, SEED_PASSWORD } from '../shared/seed.poblar.js';
+import { poblar, SEED_DOMAIN, SEED_PASSWORD, type OpcionesSeed } from '../shared/seed.poblar.js';
 import { HISTORIAS, LOCALIDADES, PUNTOS } from '../shared/seed.datos.js';
 import { Usuario } from '../usuario/usuario.entity.js';
 import { PuntoDeInteres } from '../puntoDeInteres/puntoDeInteres.entity.js';
@@ -12,17 +12,19 @@ import { Localidad } from '../localidad/localidad.entity.js';
 import { Tag } from '../tag/tag.entity.js';
 import bcrypt from 'bcryptjs';
 
+// test para validar el correcto funcionamiento del seed de la base de datos, sin necesidad de abrir una conexión real a la base de datos.
 // The seed only builds entities: a stand-in manager that keeps them is enough to check the data.
-async function sembrar() {
+async function sembrar(opciones?: OpcionesSeed) {
   const persistidas: object[] = [];
   const em = {
     persist: (entidad: object) => persistidas.push(entidad),
     flush: async () => undefined,
   };
-  await poblar(em as unknown as EntityManager);
+  await poblar(em as unknown as EntityManager, opciones);
   const de = <T extends object>(clase: new () => T) =>
     persistidas.filter((e) => e instanceof clase) as T[];
   return {
+    localidades: de(Localidad),
     usuarios: de(Usuario),
     puntos: de(PuntoDeInteres),
     eventos: de(Evento),
@@ -173,6 +175,38 @@ describe('seed of the demo and end-to-end database', () => {
       expect(punto.usuario.tipoCreador, punto.nombre).to.equal(
         punto.privado ? 'privado' : 'municipal'
       );
+    }
+  });
+
+  it('gives every user an 11-character CUIT matching usuarioSchema', () => {
+    for (const usuario of datos.usuarios) {
+      expect(usuario.cuit, usuario.nombre).to.be.a('string').with.lengthOf(11);
+    }
+  });
+
+  it('supports production options for cloud image URLs and custom admin credentials', async () => {
+    const prod = await sembrar({
+      resolverImagen: (archivo) =>
+        archivo.startsWith('historia-') ? undefined : `https://cdn.example/traveldb/${archivo}`,
+      adminEmail: 'ops@discover.app',
+      adminPassword: 'clave-super-segura',
+    });
+
+    const admin = prod.usuarios.find((u) => u.tipo === 'admin') as Usuario;
+    expect(admin.gmail).to.equal('ops@discover.app');
+    expect(await bcrypt.compare('clave-super-segura', admin.password)).to.equal(true);
+    expect(await bcrypt.compare(SEED_PASSWORD, admin.password)).to.equal(false);
+
+    for (const localidad of prod.localidades) {
+      expect(localidad.imagen).to.match(/^https:\/\/cdn\.example\/traveldb\//);
+    }
+    for (const punto of prod.puntos) {
+      expect(punto.imagen).to.match(/^https:\/\/cdn\.example\/traveldb\//);
+    }
+    for (const historia of prod.historias) {
+      if (historia.imagen) {
+        expect(historia.imagen).to.match(/^https:\/\/cdn\.example\/traveldb\//);
+      }
     }
   });
 });
