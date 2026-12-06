@@ -13,6 +13,8 @@
     "migrate": "mikro-orm migration:up",
     "start:dev": "tsc-watch --noClear -p ./tsconfig.json --onSuccess \"node ./dist/server.js\"",
     "seed": "tsx ./src/shared/seed.ts",
+    "e2e:reset": "tsx ./src/shared/e2e-reset.ts",
+    "start:e2e": "tsx ./src/shared/e2e-server.ts",
     "geocode": "tsx ./src/shared/geocode-pdis.ts"
   },
   "keywords": [],

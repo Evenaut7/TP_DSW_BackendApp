@@ -107,6 +107,8 @@ El proyecto utiliza `pnpm` como gestor de paquetes. Puedes ejecutar los siguient
 | `pnpm build` | Compila el proyecto TypeScript a JavaScript en el directorio `/dist`. |
 | `pnpm format` | Formatea todo el código fuente utilizando Prettier. |
 | `pnpm seed` | Ejecuta el script para poblar la base de datos con datos iniciales. |
+| `pnpm e2e:reset` | Vacía y vuelve a poblar la base `travel_e2e` (se niega a tocar cualquier otra). |
+| `pnpm start:e2e` | Levanta la API sobre `travel_e2e`, en el puerto 3001 y sin envío de mails. |
 | `pnpm geocode` | Ejecuta el script auxiliar para procesar la geolocalización de los PDI. |
 
 ## 📡 Endpoints Principales
@@ -193,3 +195,12 @@ src/
 
 ---
 *Proyecto desarrollado para la cátedra de Desarrollo de Software (DSW).*
+
+
+## 🧪 Datos de prueba y base E2E
+
+`pnpm seed` solo **inserta**: sirve para una base vacía. Genera 13 localidades, 39 puntos de interés (3 por localidad), 5 usuarios por localidad, 5 valoraciones por punto y 4 eventos por punto (2 semanales, 1 ya terminado y 1 próximo), historias en el punto principal de cada localidad y la festividad "Navidad en Rosario". Las fechas son relativas al día en que corre.
+
+Todos los usuarios usan la contraseña `123456` y el dominio `dswdiscover.com` (por ejemplo `creador.rosario@dswdiscover.com` o `municipal.rosario@dswdiscover.com`); solo los tres integrantes del equipo (Valentino, Joaquín y Gabriel) usan su propio Gmail.
+
+Para los tests E2E (ver el README del frontend) crear una vez la base vacía con `crear-base-e2e.sh` (en la carpeta que contiene ambos repos); después `pnpm e2e:reset` la deja lista antes de cada corrida.
