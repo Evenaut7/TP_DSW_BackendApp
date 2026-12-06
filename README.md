@@ -86,9 +86,13 @@ SMTP_PORT=587
 SMTP_USER=tu_usuario_smtp
 SMTP_PASSWORD=tu_password_smtp
 SMTP_FROM=eventos@ejemplo.com
+
+# Envío de correos por la API de Brevo (si está definido, se usa en lugar de SMTP)
+BREVO_API_KEY=tu_api_key_de_brevo
+BREVO_SENDER=remitente_verificado_en_brevo@gmail.com
 ```
 
-Las variables `SMTP_*` habilitan el aviso por correo a los usuarios que tienen en favoritos el punto de interés de un evento nuevo. Si falta alguna, no se envían correos y se registra una única advertencia. El puerto `465` usa TLS implícito; cualquier otro puerto requiere STARTTLS.
+Las variables `SMTP_*` habilitan el aviso por correo a los usuarios que tienen en favoritos el punto de interés de un evento nuevo. Si falta alguna, no se envían correos y se registra una única advertencia. Railway bloquea el SMTP saliente en los planes gratuito y Hobby (el envío da timeout), por eso en producción se usa la API de Brevo por HTTPS: con `BREVO_API_KEY` y `BREVO_SENDER` (un remitente verificado en Brevo) se envía por ahí y `SMTP_*` queda como alternativa. El puerto `465` usa TLS implícito; cualquier otro puerto requiere STARTTLS.
 
 ### 4. Ejecutar el servidor de desarrollo
 El ORM está configurado para actualizar los esquemas automáticamente mediante `syncSchema()`.
