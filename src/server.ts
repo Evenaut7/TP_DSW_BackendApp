@@ -1,3 +1,4 @@
+import './shared/timezone.js';
 import app from './app.js';
 import { config } from './shared/config.js';
 import { syncSchema } from './shared/db/orm.js';
