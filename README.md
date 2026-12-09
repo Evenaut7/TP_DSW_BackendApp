@@ -23,7 +23,7 @@
 
 Repositorio backend para el Trabajo Práctico de DSW. Esta aplicación es una API RESTful encargada de gestionar los datos de los Puntos de Interés (PDI), manejar la subida de imágenes, asegurar la plataforma y proveer la información al frontend.
 
-🔗 **Frontend asociado:** [TP_DSW_FrontendApp](https://github.com/TU_USUARIO/TU_REPOSITORIO_FRONTEND)
+🔗 **Frontend asociado:** [TP_DSW_FrontendApp](https://github.com/Evenaut7/TP_DSW_FrontendApp)
 
 ---
 
